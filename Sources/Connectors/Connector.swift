@@ -5,16 +5,13 @@ public struct ConnectorDimensions: Sendable, Equatable {
     public var plankThickness: Double
     public var height: Double
     public var armLength: Double
+    /// Thickness of the walls beside each slot, and of the top over it.
     public var wallThickness: Double
     /// Radius of the convex (outside) corners. Limited to the wall thickness, so the rounding never
     /// reaches the plank slots.
     public var outerCornerRadius: Double
     /// Radius of the concave (inside) corners where two arms meet. Makes the part stronger.
     public var innerCornerRadius: Double
-    /// Closes the top of every slot with a roof one wall thick, so a plank slides in from the arm tip
-    /// instead of dropping in from above. The slots keep their full depth only if `height` includes
-    /// the roof, so the connector should be the plank height plus the wall thickness.
-    public var closedTop: Bool
 
     public init(
         plankThickness: Double,
@@ -22,8 +19,7 @@ public struct ConnectorDimensions: Sendable, Equatable {
         armLength: Double,
         wallThickness: Double,
         outerCornerRadius: Double = 0,
-        innerCornerRadius: Double = 0,
-        closedTop: Bool = false
+        innerCornerRadius: Double = 0
     ) {
         self.plankThickness = plankThickness
         self.height = height
@@ -31,12 +27,12 @@ public struct ConnectorDimensions: Sendable, Equatable {
         self.wallThickness = wallThickness
         self.outerCornerRadius = outerCornerRadius
         self.innerCornerRadius = innerCornerRadius
-        self.closedTop = closedTop
     }
 }
 
 /// A connector for planks, seen from above: a square hub with an arm for each plank.
-/// Each plank slides into a slot at the tip of its arm and stops against the hub.
+/// Each plank end sits in a slot along an arm, against the hub. The slots are closed on top and open at the
+/// bottom, so the connector is pressed down over the planks until its top rests on them.
 public struct Connector: Geometry3D {
     var type: ConnectorType
     var dimensions: ConnectorDimensions
@@ -87,10 +83,10 @@ public struct Connector: Geometry3D {
             )
             .extruded(height: height)
             .subtracting {
-                // With a closed top the slots stop one wall thickness short of the top. They start
-                // below the bottom face, so the cut is clean there as well.
-                let roof = dimensions.closedTop ? dimensions.wallThickness : 0
-                let slotHeight = height - roof
+                // Every slot stops one wall thickness short of the top, leaving a top that rests on the
+                // plank. They start below the bottom face, so they are open there and the connector can be
+                // pressed down over the planks.
+                let slotHeight = height - dimensions.wallThickness
 
                 // Slots at the arm tips
                 for angle in type.tipSlotAngles {
@@ -102,14 +98,12 @@ public struct Connector: Geometry3D {
                         .translated(z: -overshoot)
                 }
 
-                // A plank passing straight through. Open on top, a floor of one wall thickness is
-                // left at the bottom, otherwise the slot would split the connector into two
-                // separate walls. With a closed top the roof joins the walls instead.
+                // A plank passing straight through. The top joins the walls on either side of it.
                 if type.hasThroughSlot {
                     Rectangle(x: throughLength, y: slotWidth)
                         .aligned(at: .center)
-                        .extruded(height: dimensions.closedTop ? slotHeight + overshoot : height - dimensions.wallThickness)
-                        .translated(z: dimensions.closedTop ? -overshoot : dimensions.wallThickness)
+                        .extruded(height: slotHeight + overshoot)
+                        .translated(z: -overshoot)
                 }
             }
     }

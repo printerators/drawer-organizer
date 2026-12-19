@@ -167,24 +167,16 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
     ok(d.api.compute().planks.length === 3, "malformed saved layout is ignored");
 
 
-    // ================= closed top =================
+    // ================= every connector has a top =================
     {
-      const cap = $("CAP"), ch = $("CH"), hint = $("capHint");
+      const ch = $("CH");
       const fire = el => el.dispatchEvent(new window.Event("input", { bubbles: true }));
-      ok(!cap.checked && !ch.disabled && ch.value === "30", "closed top starts off, height editable");
-      cap.checked = true; fire(cap);
-      ok(ch.value === "66.6" && !ch.disabled && hint.textContent === "", "ticking fills in plank height + wall (65 + 1.6) and the field stays editable: " + ch.value);
+      ok(!$("CAP") && ch.value === "30", "there is no closed-top switch, and the height starts at 30");
       $("PH").value = "50"; fire($("PH"));
-      ok(ch.value === "51.6", "height follows the plank height until edited: " + ch.value);
-      ch.value = "70"; fire(ch);
-      $("PH").value = "40"; fire($("PH"));
-      ok(ch.value === "70" && hint.textContent === "", "typed height is kept when the plank changes: " + ch.value);
-      ch.value = "30"; fire(ch);
-      ok(hint.textContent.includes("at least 41.6"), "too-short height shows a warning: " + hint.textContent);
+      ok(ch.value === "30", "the connector height does not follow the plank height: " + ch.value);
       ch.value = "75"; fire(ch);
-      $("PH").value = "50"; fire($("PH"));
 
-      // the model is asked for exactly what the fields say
+      // the model is asked for exactly what the fields say, and has no closed-top setting left
       requested.length = 0;
       const node = api.compute().nodes.find(n => n.type === "ongoing");
       svg.dispatchEvent(new window.MouseEvent("click", { clientX: node.x, clientY: node.y, bubbles: true }));
@@ -192,23 +184,17 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       const [name, values] = requested.at(-1) ?? [];
       const catalog = (await session.listParameters()).catalog.models.find(m => m.name === name);
       const byLabel = Object.fromEntries(catalog.parameters.map(p => [p.label, values[p.key]]));
-      ok(name === "ongoing" && byLabel["Closed top"] === true && byLabel["Connector height"] === 75,
-         "model asked for closed top at the typed height 75: " + JSON.stringify(byLabel));
+      ok(name === "ongoing" && byLabel["Connector height"] === 75 && !("Closed top" in byLabel)
+         && Object.keys(values).length === catalog.parameters.length,
+         "model asked for the typed height 75, with no closed-top setting: " + JSON.stringify(byLabel));
 
-      cap.checked = false; fire(cap);
-      ok(hint.textContent === "", "unticking clears the warning");
-      const shared = { fields: { PH: "40", CH: "41.6" }, checks: { CAP: true }, dividers: [["v", 100, 50]] };
+      // a link saved while the switch existed still opens, with its height
+      const shared = { fields: { PH: "40", CH: "41.6" }, checks: { CAP: true, FRAME: true }, dividers: [["v", 100, 50]] };
       const enc = Buffer.from(JSON.stringify(shared)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const page = await freshPage(base + "#l=" + enc);
       const d2 = page.w.document;
-      ok(d2.getElementById("CAP").checked && d2.getElementById("CH").value === "41.6" && !d2.getElementById("CH").disabled,
-         "a shared link restores closed top and the height: " + d2.getElementById("CH").value);
-      const shared2 = { fields: { PH: "40", CH: "90" }, checks: { CAP: true }, dividers: [["v", 100, 50]] };
-      const enc2 = Buffer.from(JSON.stringify(shared2)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      const page2 = await freshPage(base + "#l=" + enc2);
-      page2.w.document.getElementById("PH").value = "45";
-      page2.w.document.getElementById("PH").dispatchEvent(new page2.w.Event("input", { bubbles: true }));
-      ok(page2.w.document.getElementById("CH").value === "90", "a restored custom height is not overwritten: " + page2.w.document.getElementById("CH").value);
+      ok(d2.getElementById("CH").value === "41.6" && d2.getElementById("FRAME").checked && page.api.compute().planks.filter(p => p.id).length === 1,
+         "an old link with closed top still restores the height and layout: " + d2.getElementById("CH").value);
     }
 
     // ================= plank highlighting =================
@@ -980,9 +966,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       click(c, "suggestRun");
       ok(c.d.getElementById("itemsOverlay").hidden, "and a layout is suggested");
 
-      // --- the closed-top warning speaks in the selected unit ---
-      c = await mk({ units: "in", checks: { CAP: true }, fields: { PH: 63.5, CH: 30 } });
-      ok(/2 1\/2 in plank/.test(c.d.getElementById("capHint").textContent) || /2\.5 in plank/.test(c.d.getElementById("capHint").textContent), "the warning is in inches: " + c.d.getElementById("capHint").textContent);
+      c = await mk({ units: "in" });
 
       // --- the fit test hint mentions the step in both units ---
       ok(/0\.004 in/.test(c.d.getElementById("fitHint").textContent) && !/0\.004 in/.test((await mk()).d.getElementById("fitHint").textContent), "the fit test hint gives the inch size only in inches");

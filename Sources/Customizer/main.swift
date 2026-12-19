@@ -12,13 +12,13 @@ await Project(options: .format3D(.stl)) {
     @Parameter("Plank thickness", in: 1...25, step: 0.5, unit: "mm", description: "Thickness of the wood or acrylic you will slide in")
     var plankThickness = 4.0
 
-    @Parameter("Connector height", in: 5...100, step: 1, unit: "mm")
+    @Parameter("Connector height", in: 5...100, step: 1, unit: "mm", description: "How far each connector reaches down over the planks. Plank height plus the wall thickness reaches the drawer floor.")
     var height = 30.0
 
     @Parameter("Arm length", in: 8...60, step: 1, unit: "mm", description: "How far each plank slides into the connector")
     var armLength = 20.0
 
-    @Parameter("Wall thickness", in: 0.8...4, step: 0.1, unit: "mm", description: "Thickness of the printed walls around each plank")
+    @Parameter("Wall thickness", in: 0.8...4, step: 0.1, unit: "mm", description: "Thickness of the printed walls around each plank, and of the top over it")
     var wallThickness = 1.6
 
     @Parameter("Clearance", in: 0...1, step: 0.05, unit: "mm", description: "Extra room in the slot. Increase it if planks are too tight.")
@@ -30,17 +30,13 @@ await Project(options: .format3D(.stl)) {
     @Parameter("Inner corner radius", in: 0...6, step: 0.5, unit: "mm", description: "Rounds the inside corners where two arms meet, which makes the connector stronger.")
     var innerCornerRadius = 2.0
 
-    @Parameter("Closed top", description: "Closes the top of every slot with a roof, so planks slide in from the arm tip. Set the connector height to the plank height plus the wall thickness.")
-    var closedTop = false
-
     let dimensions = ConnectorDimensions(
         plankThickness: plankThickness,
         height: height,
         armLength: armLength,
         wallThickness: wallThickness,
         outerCornerRadius: outerCornerRadius,
-        innerCornerRadius: innerCornerRadius,
-        closedTop: closedTop
+        innerCornerRadius: innerCornerRadius
     )
 
     for type in ConnectorType.allCases {

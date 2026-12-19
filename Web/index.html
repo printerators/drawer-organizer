@@ -73,7 +73,6 @@
   .toggle input:focus-visible + .track { box-shadow:0 0 0 3px rgba(47,111,94,.25); }
   .toggle .txt { display:block; font-weight:550; line-height:1.3; }
   .toggle .txt small { display:block; font-weight:400; color:var(--mute); font-size:12px; margin-top:1px; }
-  #capHint { color:var(--danger); }
 
   /* ---- buttons ---- */
   button { font:inherit; font-weight:550; color:var(--text); background:var(--surface); border:1px solid var(--line-strong); border-radius:9px; padding:7px 12px; cursor:pointer; transition:background .12s, border-color .12s, box-shadow .12s, transform .05s; }
@@ -217,8 +216,7 @@
     </div>
 
     <h2>Connectors</h2>
-    <div class="row"><label for="CH">Height</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CH" value="30"><span class="unit">mm</span></span></div>
-    <label class="toggle" title="A roof over the slots. Planks slide in from the arm tip, so the connector must be at least as tall as the plank plus the roof."><input type="checkbox" id="CAP"><span class="track"></span><span class="txt">Closed top<small>A roof over each slot</small><small id="capHint"></small></span></label>
+    <div class="row"><label for="CH" title="How far each connector reaches down over the planks. Its top rests on the planks, so plank height plus the wall thickness reaches the drawer floor.">Height</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CH" value="30"><span class="unit">mm</span></span></div>
 
     <h2>Layout</h2>
     <label class="toggle" title="Planks along the drawer walls. Gives corner connectors instead of end connectors."><input type="checkbox" id="FRAME"><span class="track"></span><span class="txt">Perimeter frame<small>Planks along the walls, with corners</small></span></label>
@@ -231,7 +229,7 @@
       <div class="row"><label for="CL">Clearance</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CL" value="0.2"><span class="unit">mm</span></span></div>
       <button id="fitTest" class="small" disabled title="A small print with five slots, 0.0 to 0.4 mm wider than your plank">Download a fit test piece</button>
       <div class="hint" id="fitHint" style="margin:6px 0 10px"></div>
-      <div class="row"><label for="CW">Wall thickness</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CW" value="1.6"><span class="unit">mm</span></span></div>
+      <div class="row"><label for="CW" title="Thickness of the printed walls around each plank, and of the top over it">Wall thickness</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CW" value="1.6"><span class="unit">mm</span></span></div>
       <div class="row"><label for="OR" title="Rounds the outside corners. Limited to the wall thickness.">Outer corner radius</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="OR" value="1"><span class="unit">mm</span></span></div>
       <div class="row"><label for="IR" title="Rounds the inside corners where two arms meet. Makes the connector stronger.">Inner corner radius</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="IR" value="2"><span class="unit">mm</span></span></div>
       <div class="row"><label for="SNAP">Snap to grid</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="SNAP" value="10"><span class="unit">mm</span></span></div>
@@ -776,19 +774,7 @@ function setTool(t) {
 }
 $('tV').onclick = () => setTool('v'); $('tH').onclick = () => setTool('h'); $('tF').onclick = () => setTool('f'); $('tS').onclick = () => setTool('s');
 $('clear').onclick = () => { if (user.length) remember(); user = []; selected = selNode = focusType = cutFocus = null; labels = null; render(); };
-// Ticking "Closed top" fills in the smallest height that fits the plank under the roof. It then
-// follows the plank until you type your own height. A shorter height is allowed but gets a warning.
-let heightFollowsPlank = false;
-function syncCap(source) {
-  const closed = $('CAP').checked;
-  const minimum = +(mmOf('PH') + mmOf('CW')).toFixed(2);
-  if (source === 'CAP') heightFollowsPlank = closed;
-  else if (source === 'CH') heightFollowsPlank = false;
-  if (closed && heightFollowsPlank) show('CH', minimum);
-  const tooShort = closed && mmOf('CH') < minimum;
-  $('capHint').textContent = tooShort ? `Too short: a ${Lu(mmOf('PH'))} plank needs at least ${Lu(minimum)} under the roof.` : '';
-}
-document.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { if (i.id !== 'optRoom') { touched(); syncCap(i.id); render(); } }));
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { if (i.id !== 'optRoom') { touched(); render(); } }));
 // ---------- STL generation (Cadova, compiled to WebAssembly, runs in a worker) ----------
 const MODEL_VERSION = "__CADOVA_VERSION__";
 const genButton = $('gen');
@@ -846,7 +832,7 @@ function saveFile(name, data, type) {
 const readSettings = () => {
   const p = P();
   return {'Plank thickness': p.T, 'Connector height': mmOf('CH'), 'Arm length': p.ARM, 'Wall thickness': p.CW, 'Clearance': p.CL,
-          'Outer corner radius': mmOf('OR'), 'Inner corner radius': mmOf('IR'), 'Closed top': $('CAP').checked};
+          'Outer corner radius': mmOf('OR'), 'Inner corner radius': mmOf('IR')};
 };
 // The worker handles one request at a time, so preview and generate requests wait in line
 let chain = Promise.resolve();
@@ -1244,7 +1230,7 @@ updateFitHint();
 
 // ---------- Saving, sharing and exporting the cut list ----------
 const FIELDS = ['W', 'D', 'T', 'PH', 'CH', 'ARM', 'CW', 'CL', 'OR', 'IR', 'SNAP'];
-const CHECKS = ['FRAME', 'SPLIT', 'CAP'];
+const CHECKS = ['FRAME', 'SPLIT'];
 const STORAGE_KEY = 'drawer-organizer-layout';
 
 const getState = () => ({
@@ -1357,8 +1343,6 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display
 $('msg').textContent = HINTS[tool];
 // Start from a shared link or the saved layout, otherwise a small example
 const restored = restoreState();
-heightFollowsPlank = $('CAP').checked && Math.abs(mmOf('CH') - (mmOf('PH') + mmOf('CW'))) < 0.005;
-syncCap();
 if (!restored) {
   user.push({id:nextId++, o:'v', pos:210, anchor:150});
   user.push({id:nextId++, o:'h', pos:150, anchor:100});

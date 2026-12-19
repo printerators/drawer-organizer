@@ -17,20 +17,21 @@ private struct Expected {
 private let hub = 7.4 * 7.4          // 54.76
 private let arm = 20 * 7.4           // 148 per arm (beyond the hub)
 private let slot = 20 * 4.2          // 84 per tip slot
+private let top = slot * 1.6         // 134.4: the 1.6 top left over each tip slot, which the area leaves out
+private let throughSlot = 47.4 * 4.2 * (30 - 1.6)   // the through slot, from the bottom up to its top
 
 private let cases: [Expected] = [
-    .init(type: .centre,   width: 47.4, depth: 47.4, area: hub + 4 * arm - 4 * slot),
-    // One plank runs through (a 47.4 x 4.2 slot with a 1.6 floor) and a plank ends on each side: two tip slots
+    .init(type: .centre,   width: 47.4, depth: 47.4, area: hub + 4 * arm - 4 * slot, extraVolume: 4 * top),
+    // One plank runs through (a 47.4 x 4.2 slot under a 1.6 top) and a plank ends on each side: two tip slots
     .init(type: .centreThrough, width: 47.4, depth: 47.4, area: hub + 4 * arm - 2 * slot,
-          extraVolume: -47.4 * 4.2 * (30 - 1.6)),
-    .init(type: .edge,     width: 47.4, depth: 27.4, area: hub + 3 * arm - 3 * slot),
-    .init(type: .corner,   width: 27.4, depth: 27.4, area: hub + 2 * arm - 2 * slot),
-    .init(type: .straight, width: 47.4, depth: 7.4,  area: hub + 2 * arm - 2 * slot),
-    // Through slot spans the full 47.4 length (but leaves a 1.6 floor), plus one tip slot for the bulkhead
-    .init(type: .ongoing,  width: 47.4, depth: 27.4, area: hub + 3 * arm - slot,
-          extraVolume: -47.4 * 4.2 * (30 - 1.6)),
+          extraVolume: 2 * top - throughSlot),
+    .init(type: .edge,     width: 47.4, depth: 27.4, area: hub + 3 * arm - 3 * slot, extraVolume: 3 * top),
+    .init(type: .corner,   width: 27.4, depth: 27.4, area: hub + 2 * arm - 2 * slot, extraVolume: 2 * top),
+    .init(type: .straight, width: 47.4, depth: 7.4,  area: hub + 2 * arm - 2 * slot, extraVolume: 2 * top),
+    // Through slot spans the full 47.4 length under a 1.6 top, plus one tip slot for the bulkhead
+    .init(type: .ongoing,  width: 47.4, depth: 27.4, area: hub + 3 * arm - slot, extraVolume: top - throughSlot),
     // Back plate: 1.6 thick and 22.2 (3 hub widths) wide, against the back of the hub
-    .init(type: .end,      width: 29.0, depth: 22.2, area: hub + arm - slot + 1.6 * 22.2),
+    .init(type: .end,      width: 29.0, depth: 22.2, area: hub + arm - slot + 1.6 * 22.2, extraVolume: top),
 ]
 
 @Test(arguments: cases)
@@ -150,50 +151,22 @@ private func `through slot is open at both ends`(type: ConnectorType) async thro
     #expect(crossings == 0)
 }
 
-// MARK: - Closed top
+// MARK: - Top
 
-private let tipSlotRoofVolume: Double = 84 * 1.6   // one tip slot: 20 x 4.2 mm, roof 1.6 mm thick
-private let roofCases: [(ConnectorType, Double)] = [
-    (.straight, 2 * tipSlotRoofVolume),
-    (.edge, 3 * tipSlotRoofVolume),
-    (.centre, 4 * tipSlotRoofVolume),
-    // The through slot is 28.4 tall either way, so only the two tip slots change
-    (.centreThrough, 2 * tipSlotRoofVolume),
-    // The through slot is 28.4 tall either way (floor open, roof closed), so only the bulkhead slot changes
-    (.ongoing, tipSlotRoofVolume),
-]
-
-@Test(arguments: roofCases)
-private func `closed top adds a roof over each slot`(type: ConnectorType, expectedChange: Double) async throws {
-    var modified = dimensions
-    modified.closedTop = true
-    let closed = modified
-    func volume(_ dimensions: ConnectorDimensions) async throws -> Double {
-        try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
-            await evaluator.measurements(of: Connector(type: type, dimensions: dimensions)).volume
-        }
-    }
-    let before = try await volume(dimensions)
-    let after = try await volume(closed)
-    let difference: Double = abs(after - before - expectedChange)
-    #expect(difference < 1)
-}
-
-/// From above, a ray over a slot hits the roof (top at 30, underside at 28.4) and then nothing more.
-/// Slots stay open at the arm tip and at the bottom, so a ray along or up into a slot finds no roof.
+/// From above, a ray over a slot hits the top (at 30, underside at 28.4) and then nothing more.
+/// Slots are open at the arm tip and at the bottom, so a ray along or up into a slot finds no top until 28.4.
 @Test(arguments: ConnectorType.allCases)
-private func `closed top is closed above and open at the tip and the bottom`(type: ConnectorType) async throws {
+private func `every slot is closed on top and open at the tip and the bottom`(type: ConnectorType) async throws {
     var modified = dimensions
     modified.outerCornerRadius = 1
     modified.innerCornerRadius = 2
-    modified.closedTop = true
-    let closed = modified
+    let rounded = modified
     let hubFace = 7.4 / 2
     let start = 30.0
     let slotMiddle = hubFace + 10      // 13.7 along the slot
 
     let (fromAbove, along, fromBelow) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
-        let geometry = Connector(type: type, dimensions: closed)
+        let geometry = Connector(type: type, dimensions: rounded)
         var above: [[SurfaceCrossing]] = [], along: [Double?] = [], below: [[SurfaceCrossing]] = []
         for angle in type.tipSlotAngles {
             let (c, s) = (cos(angle), sin(angle))
@@ -209,28 +182,39 @@ private func `closed top is closed above and open at the tip and the bottom`(typ
         #expect(abs((crossings.last?.position.z ?? 0) - 28.4) < 0.01)
     }
     for distance in along { #expect(abs((distance ?? -1) - (start - hubFace)) < 0.05) }
-    // From below the ray enters the slot, and meets the roof underside at 28.4 before leaving at 30
+    // From below the ray enters the slot, and meets the underside of the top at 28.4 before leaving at 30
     for crossings in fromBelow {
         #expect(crossings.count == 2)
         #expect(abs((crossings.first?.position.z ?? 0) - 28.4) < 0.01)
     }
 }
 
-@Test func `closed top ongoing connector has an open through slot and stays in one piece`() async throws {
-    var modified = dimensions
-    modified.outerCornerRadius = 1
-    modified.innerCornerRadius = 2
-    modified.closedTop = true
-    let closed = modified
-    let (hits, pieces) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
-        let geometry = Connector(type: .ongoing, dimensions: closed)
+/// The through slot is covered too: from above, a ray over it meets only the top, and from below only its underside.
+@Test(arguments: [ConnectorType.ongoing, .centreThrough])
+private func `through slot is closed on top and open at the bottom`(type: ConnectorType) async throws {
+    let (fromAbove, fromBelow) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        let geometry = Connector(type: type, dimensions: dimensions)
+        // 15 along the through slot, beyond the hub, where no other slot crosses it
         return (
-            await evaluator.surfaces(of: geometry, from: Vector3D(30, 0, 15), in: .negativeX).count,
-            await evaluator.components(of: geometry).count
+            await evaluator.surfaces(of: geometry, from: Vector3D(15, 0, 40), in: .negativeZ).map(\.position.z),
+            await evaluator.surfaces(of: geometry, from: Vector3D(15, 0, -10), in: .positiveZ).map(\.position.z)
         )
     }
-    #expect(hits == 0)
-    #expect(pieces == 1)
+    #expect(fromAbove.count == 2 && abs(fromAbove[0] - 30) < 0.01 && abs(fromAbove[1] - 28.4) < 0.01)
+    #expect(fromBelow.count == 2 && abs(fromBelow[0] - 28.4) < 0.01)
+}
+
+/// The top is as thick as the walls: with 2.4 mm walls, its underside is at 30 - 2.4 = 27.6.
+@Test func `the top follows the wall thickness`() async throws {
+    var modified = dimensions
+    modified.wallThickness = 2.4
+    let thick = modified
+    let crossings = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        // The hub is 4.2 + 2 x 2.4 = 9, so the slot of the first arm runs from 4.5 to 24.5
+        await evaluator.surfaces(of: Connector(type: .straight, dimensions: thick), from: Vector3D(14.5, 0, 40), in: .negativeZ).map(\.position.z)
+    }
+    #expect(crossings.count == 2)
+    #expect(abs((crossings.last ?? 0) - 27.6) < 0.01)
 }
 
 
