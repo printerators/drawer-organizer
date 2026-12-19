@@ -30,6 +30,20 @@ public struct ConnectorDimensions: Sendable, Equatable {
     }
 }
 
+/// How far the bottom edges of every slot are cut back, at 45°. The first printed layer squashes outwards and would
+/// narrow the slot just where the plank goes in; the chamfer takes that lip away and guides the plank.
+let slotChamfer = 0.5
+
+/// A cutter for the chamfer along both bottom edges of a slot `width` wide, running along +X from x = 0 for `length`,
+/// centred on y = 0. It starts below z = 0, so it cuts through the bottom face.
+func slotChamferCutter(width: Double, length: Double) -> any Geometry3D {
+    let half = width / 2, size = slotChamfer, below = 0.5
+    return Polygon([[-half - size - below, -below], [half + size + below, -below], [half, size], [-half, size]])
+        .extruded(height: length)
+        .rotated(x: 90°)
+        .rotated(z: 90°)
+}
+
 /// A connector for planks, seen from above: a square hub with an arm for each plank.
 /// Each plank end sits in a slot along an arm, against the hub. The slots are closed on top and open at the
 /// bottom, so the connector is pressed down over the planks until its top rests on them.
@@ -88,7 +102,7 @@ public struct Connector: Geometry3D {
                 // pressed down over the planks.
                 let slotHeight = height - dimensions.wallThickness
 
-                // Slots at the arm tips
+                // Slots at the arm tips, with their bottom edges chamfered
                 for angle in type.tipSlotAngles {
                     Rectangle(x: armLength + overshoot, y: slotWidth)
                         .aligned(at: .centerY, .minX)
@@ -96,6 +110,9 @@ public struct Connector: Geometry3D {
                         .rotated(angle)
                         .extruded(height: slotHeight + overshoot)
                         .translated(z: -overshoot)
+                    slotChamferCutter(width: slotWidth, length: armLength + overshoot)
+                        .translated(x: hubWidth / 2)
+                        .rotated(z: angle)
                 }
 
                 // A plank passing straight through. The top joins the walls on either side of it.
@@ -104,6 +121,8 @@ public struct Connector: Geometry3D {
                         .aligned(at: .center)
                         .extruded(height: slotHeight + overshoot)
                         .translated(z: -overshoot)
+                    slotChamferCutter(width: slotWidth, length: throughLength)
+                        .translated(x: -throughLength / 2)
                 }
             }
     }

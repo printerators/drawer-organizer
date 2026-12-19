@@ -59,9 +59,11 @@ files are always in millimetres, which is what slicers expect.
 
 ## Fitting your wood
 
-Slot width is the plank thickness plus the **Clearance** setting. Print the **fit test piece** (under
-Advanced) first: it has five slots in steps of 0.1 mm, so you can find the clearance that suits your wood and
-printer before printing a whole set.
+Slot width is the plank thickness plus the **Clearance** setting: 0.3 mm by default, which suits PLA. PETG
+usually wants 0.4 to 0.5 mm. Measure your plank, since a nominal 4 mm plywood can be anywhere from 3.5 to 4.3 mm,
+and print the **fit test piece** (under Advanced) first: its five slots are 0.1 to 0.5 mm wider than the plank and
+made like the connectors' slots, so you can find the clearance that suits your wood and printer before printing a
+whole set.
 
 ## Licence
 
