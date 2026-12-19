@@ -166,11 +166,35 @@
   .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
   .actions .primary { width:auto; margin:0; padding:9px 18px; font-size:14px; }
 
+  /* ---- loading screen, until the generator is ready ---- */
+  #loading { position:fixed; inset:0; z-index:15; display:flex; align-items:center; justify-content:center; background:var(--bg); animation:loadIn .25s .15s both; transition:opacity .3s; }
+  #loading.done { opacity:0; pointer-events:none; }
+  #loading .box { width:min(340px, 86vw); text-align:center; }
+  #loading .logo { width:56px; height:56px; }
+  #loading h1 { font:600 26px/1.2 var(--serif); margin:12px 0 4px; letter-spacing:-.01em; }
+  #loading p { margin:0; color:var(--mute); }
+  #loading .bar { height:6px; margin:22px 0 10px; border-radius:3px; background:var(--line); overflow:hidden; }
+  #loadFill { height:100%; width:0; border-radius:3px; background:var(--accent); transition:width .2s; }
+  #loading .bar.busy #loadFill { width:35%; animation:loadSlide 1.2s ease-in-out infinite; }
+  #loadMsg { font-size:13px; font-variant-numeric:tabular-nums; }
+  @keyframes loadIn { from { opacity:0; } }
+  @keyframes loadSlide { from { transform:translateX(-100%); } to { transform:translateX(290%); } }
+  @media (prefers-reduced-motion:reduce) { #loading, #loadFill { animation:none !important; transition:none; } #loading .bar.busy #loadFill { width:100%; opacity:.4; } }
+
   @media (max-width:1180px) { main { grid-template-columns:260px minmax(0,1fr) 300px; padding:10px 14px 16px; } }
   @media (max-width:900px) { body { height:auto; } main { grid-template-columns:1fr; } aside { overflow:visible; } .stage { min-height:520px; } }
 </style>
 </head>
 <body>
+<div id="loading" role="status" aria-live="polite">
+  <div class="box">
+    <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
+    <h1>Drawer Organizer</h1>
+    <p>Getting the connector generator ready. It runs in your browser, so nothing is uploaded.</p>
+    <div class="bar busy"><div id="loadFill"></div></div>
+    <p id="loadMsg">Loading…</p>
+  </div>
+</div>
 <header>
   <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
   <h1>Drawer Organizer</h1>
@@ -766,9 +790,26 @@ document.querySelectorAll('input').forEach(i => i.addEventListener('input', () =
 // ---------- STL generation (Cadova, compiled to WebAssembly, runs in a worker) ----------
 const MODEL_VERSION = "__CADOVA_VERSION__";
 const genButton = $('gen');
+// The loading screen shows the same progress as the button, and goes away once the generator is ready or has failed
+const loadBar = document.querySelector('#loading .bar');
+const showLoading = (text, fraction) => {
+  $('loadMsg').textContent = text;
+  loadBar.classList.toggle('busy', fraction === undefined);
+  $('loadFill').style.width = fraction === undefined ? '' : `${fraction * 100}%`;
+};
+const hideLoading = () => {
+  $('loading').classList.add('done');
+  setTimeout(() => { $('loading').hidden = true; }, 300);
+};
 const builder = new ModelBuilder(new URL('./?v=' + MODEL_VERSION, location.href).href, data => {
-  if (data.type === 'progress' && data.total) genButton.textContent = `Loading generator… ${Math.round(data.received / data.total * 100)}%`;
-  else if (data.type === 'compiling') genButton.textContent = 'Preparing generator…';
+  if (data.type === 'progress' && data.total) {
+    const fraction = Math.min(data.received / data.total, 1);
+    genButton.textContent = `Loading generator… ${Math.round(fraction * 100)}%`;
+    showLoading(`Downloading the connector model… ${Math.round(fraction * 100)}%`, fraction);
+  } else if (data.type === 'compiling') {
+    genButton.textContent = 'Preparing generator…';
+    showLoading('Preparing the generator…');
+  }
 });
 // The Swift source of the connectors, as one file generated at build time, goes into the Cadova Playground link
 fetch(new URL('./cadova-model.swift', location.href))
@@ -784,7 +825,9 @@ builder.load().then(({catalog}) => {
   genButton.disabled = false; genButton.textContent = 'Generate STL files';
   $('fitTest').disabled = false;
   renderInfo(view);
+  hideLoading();
 }).catch(e => {
+  hideLoading();
   genButton.textContent = 'Generator failed to load';
   toast('Could not load the generator: ' + e.message);
 });

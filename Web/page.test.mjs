@@ -94,6 +94,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
     await sleep(600);   // debounce + build
     ok(requested.length >= 1 && requested[0][0].toLowerCase().startsWith(target.type), "requested the right model: " + requested.map(r => r[0]).join(", "));
     ok($("pvMsg").textContent.includes("WebGL"), "no WebGL in jsdom, so preview reports it: " + $("pvMsg").textContent);
+    ok($("loading").hidden, "loading screen is gone once the generator is ready");
 
     // --- clicking a table row highlights all of that type ---
     const rows = [...doc.querySelectorAll("#conns tr[data-type]")];
