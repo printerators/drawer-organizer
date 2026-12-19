@@ -202,7 +202,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       const page = await freshPage(base);
       const w = page.w, d = w.document, svg2 = d.getElementById("svg");
       const click = (el, init = {}) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true, ...init }));
-      const lit = () => (svg2.innerHTML.match(/fill="#ffd54a"/g) || []).length;
+      const lit = () => (svg2.innerHTML.match(/<rect class="lit"/g) || []).length;
       const dimmed = () => (svg2.innerHTML.match(/class="plank"[^>]*fill-opacity="0.3"/g) || []).length;
       const info = () => d.getElementById("pvInfo").textContent;
       const mm = page.api.compute();

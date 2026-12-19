@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Drawer Organizer</title>
+<title>Printable Drawer Organizer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
     --bg:#f4efe6; --surface:#fffcf7; --surface-2:#faf5ec; --line:#e8e0d1; --line-strong:#d8ccb7;
-    --text:#2a2520; --mute:#82776a; --faint:#a89d8d;
+    --text:#2a2520; --mute:#6c6255; --faint:#766b5d;
     --accent:#2f6f5e; --accent-hover:#285e50; --accent-soft:#e2eee8;
     --danger:#b3402e; --wood:#c9965b;
-    --radius:14px; --shadow:0 1px 2px rgba(70,50,20,.06), 0 8px 24px rgba(70,50,20,.07);
+    --radius:14px; --shadow:0 1px 2px rgba(70,50,20,.05);
     --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
     --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   }
@@ -25,18 +25,24 @@
   header h1 { font:600 21px/1 var(--serif); margin:0; letter-spacing:-.01em; }
   header .tag { color:var(--mute); font-size:13px; }
   header .spacer { flex:1; }
-  footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 20px; padding:2px 24px 14px; color:var(--mute); font-size:12.5px; }
+  header #share { margin-right:4px; }
+  footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 20px; padding:0 24px 12px; color:var(--mute); font-size:12px; }
   footer a { color:var(--mute); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:3px; }
   footer a:hover { color:var(--accent); text-decoration-color:var(--accent); }
   footer #playground { font-weight:600; color:var(--accent); text-decoration:none; }
   footer #playground:hover { text-decoration:underline; }
 
   /* ---- layout ---- */
-  main { flex:1; min-height:0; display:grid; grid-template-columns:292px minmax(0,1fr) 340px; gap:16px; padding:12px 24px 20px; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:280px minmax(0,1fr) 330px; grid-template-rows:auto minmax(0,1fr); gap:8px 16px; padding:10px 24px 16px; }
+  /* The three steps, one heading over each column */
+  .step { display:flex; align-items:center; gap:9px; font:600 16px/1.2 var(--serif); padding:0 2px; }
+  .step .n { flex:none; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font:650 12px/22px var(--sans); text-align:center; }
   .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
   aside { min-height:0; overflow:auto; display:flex; flex-direction:column; gap:14px; }
   aside.left { padding:18px; gap:0; }
-  aside.right { padding:2px 4px 2px 2px; }
+  /* Results scroll, and the download button stays below them */
+  aside.right { overflow:hidden; gap:12px; }
+  .results { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:14px; padding:0 4px 2px 0; }
   aside.right .card { padding:16px; flex:none; }
 
   h2 { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.09em; color:var(--faint); margin:0 0 10px; }
@@ -89,8 +95,11 @@
   button.small { padding:5px 10px; font-size:12.5px; }
 
   /* ---- plan ---- */
-  .stage { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+  .stage { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; container-type:inline-size; }
   .toolbar { display:flex; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
+  .toolbar .icon { padding:7px 8px; display:inline-flex; }
+  /* When the plan is narrow the tools show only their icons, so the toolbar stays on one line */
+  @container (max-width:660px) { .seg .lbl { display:none; } .seg button { padding:6px 9px; } }
   .seg { display:inline-flex; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:3px; gap:2px; }
   .seg button { border:none; background:transparent; padding:6px 11px; display:inline-flex; align-items:center; gap:6px; border-radius:8px; color:var(--mute); }
   .seg button:hover:not(:disabled) { background:rgba(255,255,255,.7); color:var(--text); }
@@ -100,9 +109,10 @@
   .spacer { flex:1; }
   #canvasWrap { flex:1; min-height:0; padding:6px 10px 2px; display:flex; background:var(--surface-2); }
   svg#svg { width:100%; height:100%; display:block; }
-  .status { padding:8px 14px; border-top:1px solid var(--line); color:var(--mute); font-size:12.5px; display:flex; gap:18px; align-items:center; font-variant-numeric:tabular-nums; }
-  .status #coord { flex:none; min-width:200px; color:var(--text); white-space:nowrap; }
-  .status #msg { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .status { padding:8px 14px; border-top:1px solid var(--line); color:var(--mute); font-size:12.5px; display:flex; gap:18px; align-items:baseline; font-variant-numeric:tabular-nums; }
+  .status #coord { flex:none; color:var(--text); white-space:nowrap; }
+  .status #coord:empty { display:none; }
+  .status #msg { min-width:0; }
   .plank { cursor:pointer; }
 
   /* ---- side panels ---- */
@@ -141,8 +151,7 @@
   details[open] > summary::before { transform:rotate(90deg); }
   details[open] > summary { margin-bottom:6px; }
 
-  .cta { position:sticky; bottom:0; padding:4px 0 2px; background:linear-gradient(to top, var(--bg) 70%, rgba(244,239,230,0)); }
-  .cta .hint { text-align:center; margin-top:8px; }
+  .cta { flex:none; }
 
   /* ---- toast and dialog ---- */
   #toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%); background:#2a2520; color:#fffcf7; padding:11px 18px; border-radius:11px; display:none; box-shadow:0 10px 30px rgba(0,0,0,.25); font-size:13.5px; max-width:80vw; z-index:20; }
@@ -181,14 +190,14 @@
   @media (prefers-reduced-motion:reduce) { #loading, #loadFill { animation:none !important; transition:none; } #loading .bar.busy #loadFill { width:100%; opacity:.4; } }
 
   @media (max-width:1180px) { main { grid-template-columns:260px minmax(0,1fr) 300px; padding:10px 14px 16px; } }
-  @media (max-width:900px) { body { height:auto; } main { grid-template-columns:1fr; } aside { overflow:visible; } .stage { min-height:520px; } }
+  @media (max-width:900px) { body { height:auto; } main { grid-template-columns:1fr; } .step { display:none; } aside, .results { overflow:visible; } .stage { min-height:520px; } }
 </style>
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
   <div class="box">
     <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
-    <h1>Drawer Organizer</h1>
+    <h1>Printable Drawer Organizer</h1>
     <p>Getting the connector generator ready. It runs in your browser, so nothing is uploaded.</p>
     <div class="bar busy"><div id="loadFill"></div></div>
     <p id="loadMsg">Loading…</p>
@@ -196,12 +205,16 @@
 </div>
 <header>
   <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
-  <h1>Drawer Organizer</h1>
-  <span class="tag">Plan it, print the connectors, cut the planks. Everything stays in your browser.</span>
+  <h1>Printable Drawer Organizer</h1>
+  <span class="tag">Wooden dividers, 3D-printed connectors. Everything stays in your browser.</span>
   <span class="spacer"></span>
+  <button id="share" title="Copy a link that contains this layout">Share</button>
   <div class="seg" id="units" role="group" aria-label="Units"><button id="uMM" class="active" title="Millimetres">mm</button><button id="uIN" title="Inches. You can type fractions like 1/4 or 3 1/2.">inch</button></div>
 </header>
 <main>
+  <div class="step"><span class="n">1</span>Drawer and planks</div>
+  <div class="step"><span class="n">2</span>Plan the dividers</div>
+  <div class="step"><span class="n">3</span>Print and cut</div>
   <aside class="left card">
     <h2>Drawer (inside)</h2>
     <div class="pair">
@@ -239,38 +252,40 @@
   <section class="stage card">
     <div class="toolbar">
       <div class="seg" role="group" aria-label="Tool">
-        <button id="tV" class="active" title="Click to place a vertical divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 2v12"/></svg>Vertical</button>
-        <button id="tH" title="Click to place a horizontal divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M2 8h12"/></svg>Horizontal</button>
-        <button id="tF" title="Press where the divider starts and drag to where it ends. Two of them can meet to make a corner."><svg viewBox="0 0 16 16"><path d="M3.5 12.5l9-9"/><circle cx="3.5" cy="12.5" r="1.4"/><circle cx="12.5" cy="3.5" r="1.4"/></svg>Free</button>
-        <button id="tS" title="Click a divider to select it, drag to move it"><svg viewBox="0 0 16 16"><path d="M4 2.5l8 5.2-3.6 1-1.4 3.6z"/></svg>Select</button>
+        <button id="tV" class="active" title="Click to place a vertical divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 2v12"/></svg><span class="lbl">Vertical</span></button>
+        <button id="tH" title="Click to place a horizontal divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M2 8h12"/></svg><span class="lbl">Horizontal</span></button>
+        <button id="tF" title="Press where the divider starts and drag to where it ends. Two of them can meet to make a corner."><svg viewBox="0 0 16 16"><path d="M3.5 12.5l9-9"/><circle cx="3.5" cy="12.5" r="1.4"/><circle cx="12.5" cy="3.5" r="1.4"/></svg><span class="lbl">Free</span></button>
+        <button id="tS" title="Click a divider to select it, drag to move it"><svg viewBox="0 0 16 16"><path d="M4 2.5l8 5.2-3.6 1-1.4 3.6z"/></svg><span class="lbl">Select</span></button>
       </div>
-      <button id="undo" class="quiet" disabled title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
-      <button id="redo" class="quiet" disabled title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
+      <button id="undo" class="quiet icon" disabled title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg class="ico" viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 010 8H7"/></svg></button>
+      <button id="redo" class="quiet icon" disabled title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg class="ico" viewBox="0 0 16 16"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 000 8H9"/></svg></button>
       <span class="spacer"></span>
       <button id="suggest" class="soft" title="Describe what goes in the drawer and get a draft layout">✦ Suggest layout</button>
-      <button id="share" title="Copy a link that contains this layout">Share</button>
       <button id="clear" class="quiet" title="Remove every divider">Clear</button>
     </div>
     <div id="canvasWrap"><svg id="svg"></svg></div>
-    <div class="status"><span id="coord">–</span><span id="msg"></span></div>
+    <div class="status"><span id="coord"></span><span id="msg"></span></div>
   </section>
 
   <aside class="right">
-    <section class="card">
-      <h2>Connector preview</h2>
-      <div id="pvWrap"><canvas id="pv"></canvas><div id="pvMsg"></div></div>
-      <div id="pvInfo"></div>
-    </section>
-    <div id="selBox"></div>
-    <section class="card">
-      <h2>Planks to cut</h2>
-      <table id="planks"></table>
-      <div class="tools"><button id="copyCuts" class="small">Copy list</button><button id="csvCuts" class="small">Download CSV</button></div>
-    </section>
-    <section class="card">
-      <h2>Connectors to print</h2>
-      <table id="conns"></table>
-    </section>
+    <div class="results">
+      <div id="selBox"></div>
+      <section class="card" id="pvCard" hidden>
+        <h2>Connector</h2>
+        <div id="pvWrap"><canvas id="pv"></canvas><div id="pvMsg"></div></div>
+        <div id="pvInfo"></div>
+      </section>
+      <section class="card">
+        <h2>Planks to cut</h2>
+        <table id="planks"></table>
+        <div class="tools"><button id="copyCuts" class="small">Copy list</button><button id="csvCuts" class="small">Download CSV</button></div>
+      </section>
+      <section class="card">
+        <h2>Connectors to print</h2>
+        <table id="conns"></table>
+        <div class="hint" style="margin-top:8px">Click a connector, here or on the plan, to see it in 3D.</div>
+      </section>
+    </div>
     <div class="cta"><button class="primary" id="gen" disabled>Loading generator…</button></div>
   </aside>
 </main>
@@ -362,7 +377,7 @@ const TYPES = {
 };
 // ---------- connector symbols (see glyph.js) ----------
 const badge = type => `<svg class="badge" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="10" fill="${TYPES[type].color}"/>${glyph(type, POSES[type].arms, POSES[type].through, 10)}</svg>`;
-const COLORS = {accent:'#2f6f5e', ink:'#2a2520', paper:'#fffcf7', wood:'#cf9d62', woodEdge:'#a67a45'};
+const COLORS = {accent:'#2f6f5e', accentDark:'#1d4a3e', ink:'#2a2520', paper:'#fffcf7', wood:'#cf9d62', woodEdge:'#a67a45'};
 
 let tool = 'v', nextId = 1, selected = null, hover = null;
 let selNode = null, focusType = null, lastGhost = null; // selected connector (by position) and highlighted type
@@ -431,13 +446,12 @@ function drawPlan() {
   const {p} = m, pad = 44;
   svg.setAttribute('viewBox', `${-pad} ${-pad} ${p.W + pad*2} ${p.D + pad*2}`);
   let h = '';
-  // The drawer: a wooden rim around a floor with a faint grid
-  h += `<rect x="-8" y="-8" width="${p.W + 16}" height="${p.D + 16}" rx="7" fill="none" stroke="#d3bf9b" stroke-width="16"/>`;
-  h += `<rect x="0" y="0" width="${p.W}" height="${p.D}" fill="#f1e8d6"/>`;
+  // The drawer: a plain outline around a light floor with a faint grid, so only the planks look like wood
+  h += `<rect x="0" y="0" width="${p.W}" height="${p.D}" fill="#fbf8f2"/>`;
   const g = Math.max(p.SNAP, 10);
-  for (let x = g; x < p.W; x += g) h += `<line x1="${x}" y1="0" x2="${x}" y2="${p.D}" stroke="#8a7550" stroke-opacity=".13" stroke-width="0.35"/>`;
-  for (let y = g; y < p.D; y += g) h += `<line x1="0" y1="${y}" x2="${p.W}" y2="${y}" stroke="#8a7550" stroke-opacity=".13" stroke-width="0.35"/>`;
-  h += `<rect x="0" y="0" width="${p.W}" height="${p.D}" fill="none" stroke="#b39f78" stroke-width="1.2"/>`;
+  for (let x = g; x < p.W; x += g) h += `<line x1="${x}" y1="0" x2="${x}" y2="${p.D}" stroke="#8a7550" stroke-opacity=".1" stroke-width="0.35"/>`;
+  for (let y = g; y < p.D; y += g) h += `<line x1="0" y1="${y}" x2="${p.W}" y2="${y}" stroke="#8a7550" stroke-opacity=".1" stroke-width="0.35"/>`;
+  h += `<rect x="-2" y="-2" width="${p.W + 4}" height="${p.D + 4}" rx="2" fill="none" stroke="#8f8370" stroke-width="2.4"/>`;
   // Dimension lines with their size in the middle
   const dim = '#a39880';
   h += `<line x1="0" y1="-24" x2="${p.W}" y2="-24" stroke="${dim}" stroke-width=".8"/><path d="M0 -27v6M${p.W} -27v6" stroke="${dim}" stroke-width=".8"/>`
@@ -451,13 +465,13 @@ function drawPlan() {
     const x = pl.o === 'h' ? pl.a : pl.pos - th/2, y = pl.o === 'h' ? pl.pos - th/2 : pl.a;
     const w = pl.o === 'h' ? pl.b - pl.a : th, hh = pl.o === 'h' ? th : pl.b - pl.a;
     const isSel = pl.id && pl.id === selected;
-    h += `<rect class="plank" data-id="${pl.id || ''}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="${isSel ? '#e9b44c' : COLORS.wood}" fill-opacity="${lit.length ? .3 : 1}" stroke="${isSel ? COLORS.accent : COLORS.woodEdge}" stroke-width="${isSel ? 1.4 : .6}"/>`;
+    h += `<rect class="plank" data-id="${pl.id || ''}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="${isSel ? COLORS.accent : COLORS.wood}" fill-opacity="${lit.length ? .3 : 1}" stroke="${isSel ? COLORS.accentDark : COLORS.woodEdge}" stroke-width="${isSel ? 1 : .6}"/>`;
   }
   // Highlighted planks, drawn over the dimmed ones
   for (const s of lit) {
     const x = s.o === 'h' ? s.a : s.pos - th/2, y = s.o === 'h' ? s.pos - th/2 : s.a;
     const w = s.o === 'h' ? s.b - s.a : th, hh = s.o === 'h' ? th : s.b - s.a;
-    h += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="#ffd54a" stroke="#7a5200" stroke-width="1" pointer-events="none"/>`;
+    h += `<rect class="lit" x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="${COLORS.accent}" stroke="${COLORS.accentDark}" stroke-width="1" pointer-events="none"/>`;
   }
   // Compartment under the cursor
   const cell = hover && !drag ? cellAt(m, hover) : null;
@@ -707,7 +721,7 @@ svg.addEventListener('mousemove', ev => {
   const g = JSON.stringify([tool === 'v' || tool === 'h' ? ghost(P()) : null, cell && [cell.ox0, cell.oy0]]);
   if (g !== lastGhost) { lastGhost = g; drawPlan(); }
 });
-svg.addEventListener('mouseleave', () => { if (drag) return; hover = null; lastGhost = null; drawPlan(); });
+svg.addEventListener('mouseleave', () => { if (drag) return; hover = null; lastGhost = null; $('coord').textContent = ''; drawPlan(); });
 svg.addEventListener('click', ev => {
   if (suppressClick || tool === 'f') return;
   const p = P(), q = toMM(ev);
@@ -968,6 +982,7 @@ function quarterTurns(n) {
 function renderInfo(m) {
   const n = selNode && m.nodes.find(q => key(q) === selNode);
   const box = $('pvInfo');
+  $('pvCard').hidden = !focusType;
   if (!focusType) { box.innerHTML = ''; return; }
   const t = TYPES[focusType], count = m.nodes.filter(q => q.type === focusType).length;
   let html = `<b>${badge(focusType)}${t.label} connector</b>`;
