@@ -1074,7 +1074,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
         }
         return hi.map((v, a) => +(v - lo[a]).toFixed(2));
       };
-      for (const [thickness, width] of [["4", 35], ["5", 40]]) {
+      for (const [thickness, width] of [["4", 35.5], ["5", 40.5]]) {
         const fit = await freshPage(base, JSON.stringify({ dividers: [], fields: { T: thickness } }));
         fit.w.HTMLAnchorElement.prototype.click = () => {};
         await sleep(100);
@@ -1082,7 +1082,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
         saved = null;
         await fit.w.document.getElementById("fitTest").onclick();
         const size = saved ? await stlSize(saved) : [];
-        // 6 margin + five slots (5 x plank + 1.0 in all) + five walls of 1.6 = 35 for a 4 mm plank and 40 for 5 mm
+        // 6 margin + five slots (5 x plank + 0.1 + 0.2 + 0.3 + 0.4 + 0.5 = 1.5 in all) + five walls of 1.6 = 35.5 for a 4 mm plank and 40.5 for 5 mm
         ok(size.join() === [width, 21.6, 12].join(), `fit test for a ${thickness} mm plank is ${width} x 21.6 x 12: ${size}`);
       }
     }
