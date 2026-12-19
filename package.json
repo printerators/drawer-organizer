@@ -1,0 +1,12 @@
+{
+  "name": "drawer-organizer",
+  "private": true,
+  "type": "module",
+  "description": "Plan a drawer organizer from wooden planks and 3D-printed connectors, in the browser.",
+  "scripts": {
+    "test": "node --test Web/"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

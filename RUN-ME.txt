@@ -1,0 +1,9 @@
+To just use it (no installs needed besides Python, which macOS has):
+
+    cd drawer-organizer
+    python3 -m http.server 8010 --directory Site
+
+then open http://localhost:8010 in a browser.
+
+To change the code, see README.md. Rebuilding the site needs the Swift 6.4.0 toolchain from swift.org;
+`npm install && npm test` runs the page tests, `swift test` the connector models.

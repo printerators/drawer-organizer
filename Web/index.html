@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drawer Organizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#f4efe6; --surface:#fffcf7; --surface-2:#faf5ec; --line:#e8e0d1; --line-strong:#d8ccb7;
+    --text:#2a2520; --mute:#82776a; --faint:#a89d8d;
+    --accent:#2f6f5e; --accent-hover:#285e50; --accent-soft:#e2eee8;
+    --danger:#b3402e; --wood:#c9965b;
+    --radius:14px; --shadow:0 1px 2px rgba(70,50,20,.06), 0 8px 24px rgba(70,50,20,.07);
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.45 var(--sans); background:var(--bg); color:var(--text); display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; }
+  [hidden] { display:none !important; }
+
+  /* ---- header ---- */
+  header { display:flex; align-items:center; gap:12px; padding:14px 24px 4px; }
+  header .logo { width:30px; height:30px; flex:none; }
+  header h1 { font:600 21px/1 var(--serif); margin:0; letter-spacing:-.01em; }
+  header .tag { color:var(--mute); font-size:13px; }
+  header .spacer { flex:1; }
+  footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 20px; padding:2px 24px 14px; color:var(--mute); font-size:12.5px; }
+  footer a { color:var(--mute); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:3px; }
+  footer a:hover { color:var(--accent); text-decoration-color:var(--accent); }
+  footer #playground { font-weight:600; color:var(--accent); text-decoration:none; }
+  footer #playground:hover { text-decoration:underline; }
+
+  /* ---- layout ---- */
+  main { flex:1; min-height:0; display:grid; grid-template-columns:292px minmax(0,1fr) 340px; gap:16px; padding:12px 24px 20px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  aside { min-height:0; overflow:auto; display:flex; flex-direction:column; gap:14px; }
+  aside.left { padding:18px; gap:0; }
+  aside.right { padding:2px 4px 2px 2px; }
+  aside.right .card { padding:16px; flex:none; }
+
+  h2 { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.09em; color:var(--faint); margin:0 0 10px; }
+  aside.left h2 { margin-top:22px; }
+  aside.left h2:first-child { margin-top:0; }
+
+  /* ---- fields ---- */
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .field label, .row label { display:block; color:var(--mute); font-size:12.5px; margin-bottom:4px; }
+  .num { position:relative; display:block; }
+  .num input { width:100%; padding:8px 30px 8px 10px; }
+  input.bad { border-color:var(--danger) !important; box-shadow:0 0 0 3px rgba(179,64,46,.15) !important; }
+  .num .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--faint); font-size:12px; pointer-events:none; }
+  input[type=number], input[type=text], select {
+    font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--line-strong); border-radius:9px; padding:8px 10px; outline:none;
+    transition:border-color .12s, box-shadow .12s, background .12s; font-variant-numeric:tabular-nums;
+  }
+  input[type=number]:hover, input[type=text]:hover, select:hover { border-color:#c4b79f; }
+  input:focus-visible, select:focus-visible { border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px rgba(47,111,94,.18); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0; }
+  .row label { margin:0; flex:1; }
+  .row .num { width:112px; }
+  .row > input[data-len] { width:84px; }
+  .row > .unit { color:var(--faint); font-size:12px; }
+  .stack > * + * { margin-top:10px; }
+
+  /* ---- switches ---- */
+  .toggle { display:flex; gap:11px; align-items:flex-start; cursor:pointer; position:relative; padding:6px 0; }
+  .toggle input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+  .toggle .track { flex:none; width:34px; height:20px; border-radius:20px; background:#d4c9b5; position:relative; margin-top:1px; transition:background .15s; }
+  .toggle .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:transform .15s; }
+  .toggle input:checked + .track { background:var(--accent); }
+  .toggle input:checked + .track::after { transform:translateX(14px); }
+  .toggle input:focus-visible + .track { box-shadow:0 0 0 3px rgba(47,111,94,.25); }
+  .toggle .txt { display:block; font-weight:550; line-height:1.3; }
+  .toggle .txt small { display:block; font-weight:400; color:var(--mute); font-size:12px; margin-top:1px; }
+  #capHint { color:var(--danger); }
+
+  /* ---- buttons ---- */
+  button { font:inherit; font-weight:550; color:var(--text); background:var(--surface); border:1px solid var(--line-strong); border-radius:9px; padding:7px 12px; cursor:pointer; transition:background .12s, border-color .12s, box-shadow .12s, transform .05s; }
+  button:hover:not(:disabled) { background:var(--surface-2); border-color:#c4b79f; }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(47,111,94,.25); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; padding:12px 16px; font-size:15px; width:100%; box-shadow:0 1px 2px rgba(47,111,94,.35), 0 6px 16px rgba(47,111,94,.22); }
+  button.primary:hover:not(:disabled) { background:var(--accent-hover); border-color:var(--accent-hover); }
+  button.soft { background:var(--accent-soft); border-color:#c9ddd3; color:var(--accent); }
+  button.soft:hover:not(:disabled) { background:#d6e7de; border-color:#b8d3c6; }
+  button.quiet { background:transparent; border-color:transparent; color:var(--mute); }
+  button.quiet:hover:not(:disabled) { background:var(--surface-2); color:var(--text); border-color:var(--line); }
+  button.small { padding:5px 10px; font-size:12.5px; }
+
+  /* ---- plan ---- */
+  .stage { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+  .toolbar { display:flex; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:3px; gap:2px; }
+  .seg button { border:none; background:transparent; padding:6px 11px; display:inline-flex; align-items:center; gap:6px; border-radius:8px; color:var(--mute); }
+  .seg button:hover:not(:disabled) { background:rgba(255,255,255,.7); color:var(--text); }
+  .seg button.active { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(70,50,20,.18), 0 0 0 1px var(--line-strong); }
+  .seg button.active svg { color:var(--accent); }
+  .seg svg, .ico { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .spacer { flex:1; }
+  #canvasWrap { flex:1; min-height:0; padding:6px 10px 2px; display:flex; background:var(--surface-2); }
+  svg#svg { width:100%; height:100%; display:block; }
+  .status { padding:8px 14px; border-top:1px solid var(--line); color:var(--mute); font-size:12.5px; display:flex; gap:18px; align-items:center; font-variant-numeric:tabular-nums; }
+  .status #coord { flex:none; min-width:200px; color:var(--text); white-space:nowrap; }
+  .status #msg { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plank { cursor:pointer; }
+
+  /* ---- side panels ---- */
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:8px 4px; text-align:left; border-bottom:1px solid var(--line); font-size:13.5px; }
+  tr:last-child td, tr:last-child th { border-bottom:none; }
+  th { color:var(--faint); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; font-weight:650; }
+  td .sub { color:var(--faint); font-weight:400; font-size:12px; }
+  tr.pick { cursor:pointer; }
+  tr.pick:hover td, tr.pick.on td { background:var(--accent-soft); }
+  tr.pick td:first-child { border-radius:8px 0 0 8px; padding-left:8px; }
+  tr.pick td:last-child { border-radius:0 8px 8px 0; padding-right:8px; }
+  .badge { width:22px; height:22px; margin-right:8px; vertical-align:middle; flex:none; filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .hint { color:var(--mute); font-size:12.5px; }
+  .tools { display:flex; gap:6px; margin-top:10px; }
+  #pvWrap { position:relative; height:220px; background:radial-gradient(circle at 50% 35%, #fbf7ef 0%, #eee5d3 100%); border:1px solid var(--line); border-radius:11px; overflow:hidden; }
+  #pv { width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  #pv:active { cursor:grabbing; }
+  #pvMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--mute); padding:18px; font-size:13px; pointer-events:none; }
+  #pvInfo { margin-top:10px; font-size:13.5px; }
+  #pvInfo .sub { color:var(--mute); font-size:12.5px; margin-top:3px; }
+  #pvInfo button { margin-top:6px; }
+  .sel { }
+  #selBox:empty { display:none; }
+  .sel-card { padding:14px 16px; }
+  .sel-card .row { margin:0 0 10px; }
+
+  .choices { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .choices button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  details { margin-top:18px; border-top:1px solid var(--line); padding-top:12px; }
+  summary { cursor:pointer; color:var(--mute); font-size:12.5px; font-weight:600; list-style:none; display:flex; align-items:center; gap:6px; }
+  summary::-webkit-details-marker { display:none; }
+  summary::before { content:"›"; display:inline-block; transition:transform .15s; font-size:16px; line-height:1; }
+  details[open] > summary::before { transform:rotate(90deg); }
+  details[open] > summary { margin-bottom:6px; }
+
+  .cta { position:sticky; bottom:0; padding:4px 0 2px; background:linear-gradient(to top, var(--bg) 70%, rgba(244,239,230,0)); }
+  .cta .hint { text-align:center; margin-top:8px; }
+
+  /* ---- toast and dialog ---- */
+  #toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%); background:#2a2520; color:#fffcf7; padding:11px 18px; border-radius:11px; display:none; box-shadow:0 10px 30px rgba(0,0,0,.25); font-size:13.5px; max-width:80vw; z-index:20; }
+  .overlay { position:fixed; inset:0; background:rgba(42,37,32,.45); backdrop-filter:blur(2px); display:flex; align-items:center; justify-content:center; z-index:10; }
+  .dialog { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:24px; width:min(660px, 94vw); max-height:90vh; overflow:auto; box-shadow:0 24px 60px rgba(0,0,0,.25); }
+  .dialog h2 { margin:0 0 6px; color:var(--text); font:600 20px/1.2 var(--serif); text-transform:none; letter-spacing:0; }
+  #itemsTable { margin-top:10px; }
+  #itemsTable input[type=text] { width:100%; }
+  #itemsTable input[data-f=length], #itemsTable input[data-f=width] { width:78px; }
+  #itemsTable input[type=number] { width:64px; }
+  #itemsTable button { padding:3px 9px; }
+  .adder { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap; }
+  .adder select { flex:1; min-width:150px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:10px 22px; margin:14px 0; font-size:13.5px; padding:14px; background:var(--surface-2); border-radius:12px; border:1px solid var(--line); }
+  .opts label { color:var(--text); display:block; margin:3px 0; }
+  .opts small { color:var(--mute); display:block; margin:0 0 6px 21px; font-size:12px; }
+  .opts .row label { display:block; }
+  #suggestMsg { min-height:20px; font-size:13.5px; margin:6px 0; }
+  #suggestMsg.bad { color:var(--danger); }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+  .actions .primary { width:auto; margin:0; padding:9px 18px; font-size:14px; }
+
+  @media (max-width:1180px) { main { grid-template-columns:260px minmax(0,1fr) 300px; padding:10px 14px 16px; } }
+  @media (max-width:900px) { body { height:auto; } main { grid-template-columns:1fr; } aside { overflow:visible; } .stage { min-height:520px; } }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
+  <h1>Drawer Organizer</h1>
+  <span class="tag">Plan it, print the connectors, cut the planks. Everything stays in your browser.</span>
+  <span class="spacer"></span>
+  <div class="seg" id="units" role="group" aria-label="Units"><button id="uMM" class="active" title="Millimetres">mm</button><button id="uIN" title="Inches. You can type fractions like 1/4 or 3 1/2.">inch</button></div>
+</header>
+<main>
+  <aside class="left card">
+    <h2>Drawer (inside)</h2>
+    <div class="pair">
+      <div class="field"><label for="W">Width</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="W" value="420"><span class="unit">mm</span></span></div>
+      <div class="field"><label for="D">Depth</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="D" value="300"><span class="unit">mm</span></span></div>
+    </div>
+
+    <h2>Wooden planks</h2>
+    <div class="pair">
+      <div class="field"><label for="T">Thickness</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="T" value="4"><span class="unit">mm</span></span></div>
+      <div class="field"><label for="PH">Height</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="PH" value="65"><span class="unit">mm</span></span></div>
+    </div>
+
+    <h2>Connectors</h2>
+    <div class="row"><label for="CH">Height</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CH" value="30"><span class="unit">mm</span></span></div>
+    <label class="toggle" title="A roof over the slots. Planks slide in from the arm tip, so the connector must be at least as tall as the plank plus the roof."><input type="checkbox" id="CAP"><span class="track"></span><span class="txt">Closed top<small>A roof over each slot</small><small id="capHint"></small></span></label>
+
+    <h2>Layout</h2>
+    <label class="toggle" title="Planks along the drawer walls. Gives corner connectors instead of end connectors."><input type="checkbox" id="FRAME"><span class="track"></span><span class="txt">Perimeter frame<small>Planks along the walls, with corners</small></span></label>
+    <label class="toggle" title="Off: the long plank passes through (ongoing connector). On: separate planks (edge / centre connectors). You can also change one junction at a time by clicking its connector."><input type="checkbox" id="SPLIT"><span class="track"></span><span class="txt">Split planks at junctions<small>Edge connectors instead of ongoing</small></span></label>
+    <div><button id="resetTees" class="small" hidden title="Make every junction follow the switch above again">Reset connector choices</button></div>
+
+    <details id="adv">
+      <summary>Advanced</summary>
+      <div class="row"><label for="ARM">Arm length</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="ARM" value="20"><span class="unit">mm</span></span></div>
+      <div class="row"><label for="CL">Clearance</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CL" value="0.2"><span class="unit">mm</span></span></div>
+      <button id="fitTest" class="small" disabled title="A small print with five slots, 0.0 to 0.4 mm wider than your plank">Download a fit test piece</button>
+      <div class="hint" id="fitHint" style="margin:6px 0 10px"></div>
+      <div class="row"><label for="CW">Wall thickness</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="CW" value="1.6"><span class="unit">mm</span></span></div>
+      <div class="row"><label for="OR" title="Rounds the outside corners. Limited to the wall thickness.">Outer corner radius</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="OR" value="1"><span class="unit">mm</span></span></div>
+      <div class="row"><label for="IR" title="Rounds the inside corners where two arms meet. Makes the connector stronger.">Inner corner radius</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="IR" value="2"><span class="unit">mm</span></span></div>
+      <div class="row"><label for="SNAP">Snap to grid</label><span class="num"><input type="text" inputmode="decimal" autocomplete="off" data-len id="SNAP" value="10"><span class="unit">mm</span></span></div>
+    </details>
+  </aside>
+
+  <section class="stage card">
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Tool">
+        <button id="tV" class="active" title="Click to place a vertical divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 2v12"/></svg>Vertical</button>
+        <button id="tH" title="Click to place a horizontal divider"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M2 8h12"/></svg>Horizontal</button>
+        <button id="tF" title="Press where the divider starts and drag to where it ends. Two of them can meet to make a corner."><svg viewBox="0 0 16 16"><path d="M3.5 12.5l9-9"/><circle cx="3.5" cy="12.5" r="1.4"/><circle cx="12.5" cy="3.5" r="1.4"/></svg>Free</button>
+        <button id="tS" title="Click a divider to select it, drag to move it"><svg viewBox="0 0 16 16"><path d="M4 2.5l8 5.2-3.6 1-1.4 3.6z"/></svg>Select</button>
+      </div>
+      <button id="undo" class="quiet" disabled title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
+      <button id="redo" class="quiet" disabled title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
+      <span class="spacer"></span>
+      <button id="suggest" class="soft" title="Describe what goes in the drawer and get a draft layout">✦ Suggest layout</button>
+      <button id="share" title="Copy a link that contains this layout">Share</button>
+      <button id="clear" class="quiet" title="Remove every divider">Clear</button>
+    </div>
+    <div id="canvasWrap"><svg id="svg"></svg></div>
+    <div class="status"><span id="coord">–</span><span id="msg"></span></div>
+  </section>
+
+  <aside class="right">
+    <section class="card">
+      <h2>Connector preview</h2>
+      <div id="pvWrap"><canvas id="pv"></canvas><div id="pvMsg"></div></div>
+      <div id="pvInfo"></div>
+    </section>
+    <div id="selBox"></div>
+    <section class="card">
+      <h2>Planks to cut</h2>
+      <table id="planks"></table>
+      <div class="tools"><button id="copyCuts" class="small">Copy list</button><button id="csvCuts" class="small">Download CSV</button></div>
+    </section>
+    <section class="card">
+      <h2>Connectors to print</h2>
+      <table id="conns"></table>
+    </section>
+    <div class="cta"><button class="primary" id="gen" disabled>Loading generator…</button></div>
+  </aside>
+</main>
+<footer>
+  <span>The connector models are written in Swift with <a href="https://cadova.org" target="_blank" rel="noopener">Cadova</a>, a library for 3D-printable models, and are built in your browser.</span>
+  <a id="playground" href="https://playground.cadova.org/" target="_blank" rel="noopener" title="Open the Swift code of the connectors in the Cadova Playground, where you can change it">Open the model in Cadova Playground ↗</a>
+  <a href="licenses.html">Open-source licenses</a>
+</footer>
+<div id="itemsOverlay" class="overlay" hidden>
+  <div class="dialog" role="dialog" aria-label="Suggest a layout">
+    <h2>Suggest a layout</h2>
+    <div class="hint">List what goes in the drawer. For each item give the size of the space it needs, so for a stack of forks use the size of the stack. The layout replaces your current dividers, and you can undo it. Sizes in the list are rough starting points: measure your own.</div>
+    <table id="itemsTable"></table>
+    <div class="adder">
+      <select id="presetSelect"></select>
+      <button id="addPreset">Add</button>
+      <button id="addCustom">Add custom item</button>
+    </div>
+    <div class="opts">
+      <div><label>Optimize for</label>
+        <label><input type="radio" name="mode" id="modeFill" value="fill" checked> Fill the drawer</label>
+        <small>One compartment per item, stretched to fill the drawer. Fewest dividers.</small>
+        <label><input type="radio" name="mode" id="modeSnug" value="snug"> Snug fit</label>
+        <small>Compartments only as big as the item. Leftover space becomes open compartments.</small>
+      </div>
+      <div>
+        <label><input type="checkbox" id="optRotate" checked> Allow turning items sideways</label>
+        <small>Length runs front to back, unless turned.</small>
+        <div class="row"><label for="optRoom">Extra room per item</label><input type="text" inputmode="decimal" autocomplete="off" data-len id="optRoom" value="4"><span class="unit">mm</span></div>
+      </div>
+    </div>
+    <div id="suggestMsg"></div>
+    <div class="actions"><button id="suggestClose">Close</button><button class="primary" id="suggestRun">Suggest layout</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three-0.170.0/build/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { ModelBuilder } from "./builder.js?v=__CADOVA_VERSION__";
+import { suggestLayout } from "./layout.js?v=__CADOVA_VERSION__";
+import { glyph, POSES } from "./glyph.js?v=__CADOVA_VERSION__";
+import { playgroundUrl } from "./playground.js?v=__CADOVA_VERSION__";
+import { parseLength, formatField, formatLength, formatCut, formatCoord, formatDecimal, formatArea, unitName } from "./units.js?v=__CADOVA_VERSION__";
+import {
+  EPS, withDerived, extent, key, computePlan, compartments, cellAt, segmentsAt, cutList,
+  linksFor, moveAllowed, applyMove,
+} from "./plan.js?v=__CADOVA_VERSION__";
+
+const $ = id => document.getElementById(id);
+
+// ---------- units ----------
+// Everything inside is in millimetres. `units` only decides what the boxes show and the labels say.
+let units = 'mm';
+const mmOf = id => +$(id).dataset.mm;                                   // the value of a length box, in mm
+const show = (id, mm) => { $(id).dataset.mm = mm; $(id).value = formatField(mm, units); };
+const L = mm => formatLength(mm, units);                                // a length for a label, without its unit
+const U = () => unitName(units);
+const Lu = mm => `${L(mm)} ${U()}`;
+for (const box of document.querySelectorAll('input[data-len]')) box.dataset.mm = parseLength(box.value, 'mm');
+// A length box is read as it is typed, in the selected unit. This runs before the boxes' own handlers.
+document.addEventListener('input', e => {
+  const box = e.target;
+  if (!box.matches?.('input[data-len]')) return;
+  const mm = parseLength(box.value, units);
+  box.classList.toggle('bad', Number.isNaN(mm));
+  if (!Number.isNaN(mm)) box.dataset.mm = mm;
+}, true);
+// and tidied up when you leave it, so 0.25 comes back as 1/4
+document.addEventListener('change', e => {
+  const box = e.target;
+  if (!box.matches?.('input[data-len]')) return;
+  box.classList.remove('bad');
+  box.value = formatField(+box.dataset.mm, units);
+}, true);
+const TYPES = {
+  centre:  {label:'Centre',   note:'4 planks', color:'#c4503a'},
+  centreThrough: {label:'Centre through', note:'one plank runs on', color:'#b34d73'},
+  edge:    {label:'Edge',     note:'3 planks', color:'#d68a1f'},
+  corner:  {label:'Corner',   note:'2 planks', color:'#7b5ea7'},
+  straight:{label:'Straight', note:'joins two planks', color:'#2f8f83'},
+  ongoing: {label:'Ongoing',  note:'bulkhead', color:'#3a6fb0'},
+  end:     {label:'End',      note:'taped to the wall', color:'#8a8174'},
+};
+// ---------- connector symbols (see glyph.js) ----------
+const badge = type => `<svg class="badge" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="10" fill="${TYPES[type].color}"/>${glyph(type, POSES[type].arms, POSES[type].through, 10)}</svg>`;
+const COLORS = {accent:'#2f6f5e', ink:'#2a2520', paper:'#fffcf7', wood:'#cf9d62', woodEdge:'#a67a45'};
+
+let tool = 'v', nextId = 1, selected = null, hover = null;
+let selNode = null, focusType = null, lastGhost = null; // selected connector (by position) and highlighted type
+let cutFocus = null; // cut length whose planks are highlighted
+let items = [];      // what goes in the drawer: {name, length, width, count}
+let itemOptions = {rotate: true, room: 4, mode: 'fill'};
+let labels = null; // the compartments the last suggestion made, until the layout is edited
+let user = []; // {id,o:'h'|'v',pos,anchor}
+
+// ---------- Undo / redo (dividers only) ----------
+const undoStack = [], redoStack = [];
+const snapshot = () => JSON.stringify({user, junctions});
+// Call before every change to the dividers
+function remember() {
+  touched();
+  undoStack.push(snapshot());
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+}
+function restoreSnapshot(json) {
+  ({user, junctions} = JSON.parse(json));
+  if (!user.some(u => u.id === selected)) selected = null;
+  selNode = focusType = cutFocus = null;
+  render();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restoreSnapshot(undoStack.pop()); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restoreSnapshot(redoStack.pop()); }
+
+const P = () => withDerived({
+  W:mmOf('W'), D:mmOf('D'), T:mmOf('T'), PH:mmOf('PH'),
+  ARM:mmOf('ARM'), CL:mmOf('CL'), CW:mmOf('CW'), SNAP:Math.max(1,mmOf('SNAP')),
+  FRAME:$('FRAME').checked, SPLIT:$('SPLIT').checked,
+});
+
+// Junctions where a plank may or may not be cut, chosen per junction ("cut" or "through"). Where nothing is
+// chosen, the "Split planks at junctions" checkbox decides.
+let junctions = {};
+
+const compute = () => computePlan({p: P(), user, junctions});
+
+// ---------- rendering ----------
+const svg = $('svg');
+let view = null;
+// Recomputes everything and redraws the plan and the panels
+function render() {
+  const m = compute(); view = m;
+  // Forget selections whose target no longer exists
+  if (cutFocus !== null && !m.segs.some(s => s.len === cutFocus)) cutFocus = null;
+  if (selNode && !m.nodes.some(n => key(n) === selNode)) selNode = null;
+  if (focusType && !m.nodes.some(n => n.type === focusType)) focusType = null;
+  if (labels && labels.sig !== layoutSignature()) labels = null;
+  $('resetTees').hidden = Object.keys(junctions).length === 0;
+  $('undo').disabled = !undoStack.length;
+  $('redo').disabled = !redoStack.length;
+  drawPlan();
+  renderBom(m);
+  renderInfo(m);
+  schedulePreview();
+  scheduleSave();
+}
+
+// Redraws only the plan. Used by itself while the cursor moves or a divider is being drawn, so the side
+// panels, and a number being typed in them, are left alone.
+function drawPlan() {
+  const m = view;
+  const {p} = m, pad = 44;
+  svg.setAttribute('viewBox', `${-pad} ${-pad} ${p.W + pad*2} ${p.D + pad*2}`);
+  let h = '';
+  // The drawer: a wooden rim around a floor with a faint grid
+  h += `<rect x="-8" y="-8" width="${p.W + 16}" height="${p.D + 16}" rx="7" fill="none" stroke="#d3bf9b" stroke-width="16"/>`;
+  h += `<rect x="0" y="0" width="${p.W}" height="${p.D}" fill="#f1e8d6"/>`;
+  const g = Math.max(p.SNAP, 10);
+  for (let x = g; x < p.W; x += g) h += `<line x1="${x}" y1="0" x2="${x}" y2="${p.D}" stroke="#8a7550" stroke-opacity=".13" stroke-width="0.35"/>`;
+  for (let y = g; y < p.D; y += g) h += `<line x1="0" y1="${y}" x2="${p.W}" y2="${y}" stroke="#8a7550" stroke-opacity=".13" stroke-width="0.35"/>`;
+  h += `<rect x="0" y="0" width="${p.W}" height="${p.D}" fill="none" stroke="#b39f78" stroke-width="1.2"/>`;
+  // Dimension lines with their size in the middle
+  const dim = '#a39880';
+  h += `<line x1="0" y1="-24" x2="${p.W}" y2="-24" stroke="${dim}" stroke-width=".8"/><path d="M0 -27v6M${p.W} -27v6" stroke="${dim}" stroke-width=".8"/>`
+    + `<text x="${p.W/2}" y="-20.5" fill="#6f6553" font-size="11.5" font-weight="600" text-anchor="middle" stroke="#faf5ec" stroke-width="7" paint-order="stroke">${Lu(p.W)}</text>`;
+  h += `<line x1="-24" y1="0" x2="-24" y2="${p.D}" stroke="${dim}" stroke-width=".8"/><path d="M-27 0h6M-27 ${p.D}h6" stroke="${dim}" stroke-width=".8"/>`
+    + `<text x="-24" y="${p.D/2}" fill="#6f6553" font-size="11.5" font-weight="600" text-anchor="middle" stroke="#faf5ec" stroke-width="7" paint-order="stroke" transform="rotate(-90 -24 ${p.D/2}) translate(0 3.5)">${Lu(p.D)}</text>`;
+  // planks
+  const th = Math.max(p.T, 3);
+  const lit = highlightedSegments(m);
+  for (const pl of m.planks) {
+    const x = pl.o === 'h' ? pl.a : pl.pos - th/2, y = pl.o === 'h' ? pl.pos - th/2 : pl.a;
+    const w = pl.o === 'h' ? pl.b - pl.a : th, hh = pl.o === 'h' ? th : pl.b - pl.a;
+    const isSel = pl.id && pl.id === selected;
+    h += `<rect class="plank" data-id="${pl.id || ''}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="${isSel ? '#e9b44c' : COLORS.wood}" fill-opacity="${lit.length ? .3 : 1}" stroke="${isSel ? COLORS.accent : COLORS.woodEdge}" stroke-width="${isSel ? 1.4 : .6}"/>`;
+  }
+  // Highlighted planks, drawn over the dimmed ones
+  for (const s of lit) {
+    const x = s.o === 'h' ? s.a : s.pos - th/2, y = s.o === 'h' ? s.pos - th/2 : s.a;
+    const w = s.o === 'h' ? s.b - s.a : th, hh = s.o === 'h' ? th : s.b - s.a;
+    h += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="#ffd54a" stroke="#7a5200" stroke-width="1" pointer-events="none"/>`;
+  }
+  // Compartment under the cursor
+  const cell = hover && !drag ? cellAt(m, hover) : null;
+  if (cell) {
+    h += `<rect x="${cell.ox0}" y="${cell.oy0}" width="${cell.ox1 - cell.ox0}" height="${cell.oy1 - cell.oy0}" fill="${COLORS.accent}" fill-opacity=".08" pointer-events="none"/>`;
+    // Compartments too small for a label of their own show the size next to the cursor instead
+    if (!compartmentText(cell)) h += `<text x="${hover.x + 8}" y="${hover.y - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${L(cell.w)} × ${L(cell.h)}</text>`;
+  }
+  // hover ghost
+  if (hover && (tool === 'v' || tool === 'h')) {
+    const gl = ghost(p);
+    if (gl) h += gl.o === 'h'
+      ? `<line x1="${gl.a}" y1="${gl.pos}" x2="${gl.b}" y2="${gl.pos}" stroke="${COLORS.accent}" stroke-width="2" stroke-dasharray="6 4"/>`
+      : `<line x1="${gl.pos}" y1="${gl.a}" x2="${gl.pos}" y2="${gl.b}" stroke="${COLORS.accent}" stroke-width="2" stroke-dasharray="6 4"/>`;
+  }
+  // Free divider being drawn
+  const draft = freeSegment(freeDraw);
+  if (draft) {
+    const [x1, y1, x2, y2] = draft.o === 'h' ? [draft.a, draft.pos, draft.b, draft.pos] : [draft.pos, draft.a, draft.pos, draft.b];
+    h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COLORS.accent}" stroke-width="3" stroke-dasharray="6 4" pointer-events="none"/>`
+      + `<circle cx="${freeDraw.x0}" cy="${freeDraw.y0}" r="4" fill="${COLORS.accent}" pointer-events="none"/>`
+      + `<text x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2 - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${Lu(draft.b - draft.a)}</text>`;
+  }
+  // Sizes of the compartments, with item names from the last suggestion
+  h += compartmentLabels(m);
+  // connectors
+  const r = markerRadius(p);
+  for (const n of m.nodes) {
+    const t = TYPES[n.type];
+    const isSel = selNode === key(n), isType = focusType && n.type === focusType;
+    const opacity = focusType || selNode ? (isType || isSel ? 1 : .3) : .95;
+    h += `<g pointer-events="none" style="filter:drop-shadow(0 1px 1.2px rgba(40,25,0,.4))"><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${t.color}" fill-opacity="${opacity}" stroke="#fff" stroke-width="1.4"/>
+          <g transform="translate(${n.x} ${n.y})" opacity="${opacity}">${glyph(n.type, n.arms, n.through[0]?.o, r)}</g>`;
+    if (isSel) h += `<circle cx="${n.x}" cy="${n.y}" r="${r*1.55}" fill="none" stroke="${COLORS.accent}" stroke-width="2.5"/>`;
+    else if (isType) h += `<circle cx="${n.x}" cy="${n.y}" r="${r*1.35}" fill="none" stroke="${COLORS.accent}" stroke-width="1.2" stroke-dasharray="3 2"/>`;
+    h += `</g>`;
+  }
+  svg.innerHTML = h;
+}
+
+const fmt = v => String(Math.round(v * 10) / 10);
+
+const layoutSignature = () => JSON.stringify([user.map(u => [u.o, u.pos, Math.round(u.anchor), u.a, u.b]), mmOf('W'), mmOf('D'), mmOf('T'), $('FRAME').checked]);
+
+// Text for one compartment, or null when the compartment is too small to hold it. The name comes from
+// the last suggestion, when the compartment is where that suggestion put one.
+function compartmentText(cell) {
+  const entry = labels && labels.cells.find(c => (c.x0 + c.x1) / 2 > cell.ox0 && (c.x0 + c.x1) / 2 < cell.ox1
+    && (c.y0 + c.y1) / 2 > cell.oy0 && (c.y0 + c.y1) / 2 < cell.oy1);
+  const name = entry ? (entry.empty ? 'open' : entry.name) : null;
+  const size = `${L(cell.w)} × ${L(cell.h)}`;
+  const chars = Math.max(size.length, name ? name.length : 0);
+  const fit = Math.min(cell.w / (chars * 0.6), cell.h / (name ? 3.2 : 1.8), 11);
+  return fit < 4.5 ? null : {name, size, fit, open: entry?.empty};
+}
+
+// Every compartment gets its inside size at its centre, plus the item name after a suggestion
+function compartmentLabels(m) {
+  m.cells ??= compartments(m);
+  let out = '';
+  for (const cell of m.cells) {
+    const t = compartmentText(cell);
+    if (!t) continue;
+    const cx = (cell.x0 + cell.x1) / 2, cy = (cell.y0 + cell.y1) / 2;
+    const color = t.open ? '#a39880' : t.name ? COLORS.ink : '#8a7f6c';
+    out += `<g pointer-events="none" fill="${color}" text-anchor="middle" font-size="${t.fit}"${t.open ? ' font-style="italic"' : ''}>`;
+    if (t.name) {
+      out += `<text x="${cx}" y="${cy - t.fit * 0.15}" font-weight="600">${escapeHtml(t.name)}</text>`
+        + `<text x="${cx}" y="${cy + t.fit * 1.05}" fill-opacity=".7" font-size="${t.fit * 0.85}">${t.size}</text>`;
+    } else {
+      out += `<text x="${cx}" y="${cy + t.fit * 0.35}">${t.size}</text>`;
+    }
+    out += '</g>';
+  }
+  return out;
+}
+const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const markerRadius = p => Math.max(5.5, Math.max(p.W, p.D) / 66);
+// Hit tests use coordinates rather than DOM targets, because the SVG is rebuilt on every render
+function hitNode(q) {
+  const r = markerRadius(view.p);
+  return view.nodes.find(n => Math.hypot(n.x - q.x, n.y - q.y) <= r);
+}
+function hitPlank(q) {
+  const half = Math.max(view.p.T, 3) / 2 + 2;
+  return [...view.planks].reverse().find(pl => pl.id && (pl.o === 'h'
+    ? Math.abs(q.y - pl.pos) <= half && q.x >= pl.a && q.x <= pl.b
+    : Math.abs(q.x - pl.pos) <= half && q.y >= pl.a && q.y <= pl.b));
+}
+
+function ghost(p) {
+  const pos = hover[tool === 'v' ? 'x' : 'y'], anchor = hover[tool === 'v' ? 'y' : 'x'];
+  if (hover.x <= 0 || hover.y <= 0 || hover.x >= p.W || hover.y >= p.D) return null;
+  const pl = {o:tool, pos:snap(pos, p), anchor};
+  const e = extent(pl, view.planks, p);
+  return e ? {o:pl.o, pos:pl.pos, a:e[0], b:e[1]} : null;
+}
+const snap = (v, p) => Math.round(v / p.SNAP) * p.SNAP;
+
+function connectorCounts(m) {
+  const counts = {};
+  for (const n of m.nodes) counts[n.type] = (counts[n.type] || 0) + 1;
+  return counts;
+}
+
+
+// The planks to highlight: those at the selected connector, or all of the chosen cut length
+function highlightedSegments(m) {
+  const n = selNode && m.nodes.find(q => key(q) === selNode);
+  if (n) return segmentsAt(m, n);
+  if (cutFocus !== null) return m.segs.filter(s => s.len === cutFocus);
+  return [];
+}
+
+function renderBom(m) {
+  const {p} = m;
+  const rows = cutList(m), total = m.segs.length;
+  $('planks').innerHTML = `<tr><th>Length <span class="sub">× ${formatCut(p.PH, units)} × ${formatCut(p.T, units)} ${U()}</span></th><th class="n">Qty</th></tr>` +
+    (rows.map(([len, q]) => `<tr class="pick${len === cutFocus ? ' on' : ''}" data-len="${len}" title="Click to highlight these planks"><td><b>${formatCut(len, units)}</b> <span class="sub">${U()}${units === 'in' ? ` · ${formatDecimal(len, units)}` : ''}</span></td><td class="n">${q}</td></tr>`).join('') ||
+     `<tr><td colspan="2" class="hint">No planks yet. Click in the drawer to place a divider.</td></tr>`) +
+    (total ? `<tr><th>Total</th><th class="n">${total}</th></tr>` : '');
+
+  const counts = connectorCounts(m);
+  const keys = Object.keys(TYPES).filter(k => counts[k]);
+  $('conns').innerHTML = `<tr><th>Type <span class="sub">one STL each</span></th><th class="n">Qty</th></tr>` +
+    (keys.map(k => `<tr class="pick${k === focusType ? ' on' : ''}" data-type="${k}" title="Click to highlight and preview"><td>${badge(k)}<b>${TYPES[k].label}</b> <span class="sub">${TYPES[k].note}</span></td><td class="n">${counts[k]}</td></tr>`).join('') ||
+     `<tr><td colspan="2" class="hint">No connectors yet.</td></tr>`) +
+    (keys.length ? `<tr><th>${keys.length} unique STL${keys.length === 1 ? '' : 's'}</th><th class="n">${m.nodes.length}</th></tr>` : '');
+
+  const pl = user.find(u => u.id === selected);
+  $('selBox').innerHTML = pl ? `<section class="card sel-card"><h2>Selected divider</h2>
+      <div class="row"><label for="selPos">${pl.o === 'v' ? 'Vertical, distance from the left' : 'Horizontal, distance from the top'}</label>
+      <span class="num"><input type="text" inputmode="decimal" autocomplete="off" id="selPos" value="${formatField(pl.pos, units)}"><span class="unit">${U()}</span></span></div>
+      <button id="selDel" class="small" style="width:100%">Delete divider</button></section>` : '';
+  if (pl) {
+    $('selPos').onchange = e => {
+      const pos = parseLength(e.target.value, units);
+      if (!Number.isFinite(pos) || Math.abs(pos - pl.pos) < 1e-9) { e.target.value = formatField(pl.pos, units); return; }
+      const links = linksFor(user, view.planks, pl);
+      if (!moveAllowed(links, pos)) { toast('A connected divider would come loose there'); render(); return; }
+      remember(); applyMove(pl, links, pos); render();
+    };
+    $('selDel').onclick = delSel;
+  }
+}
+
+
+// ---------- interaction ----------
+function toMM(ev) {
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+// Dragging a divider with the Select tool. Moves are handled on the document, so a drag carries on when
+// the cursor leaves the plan.
+let drag = null, suppressClick = false;
+
+// Free divider tool: press at the start, drag to the end. The divider runs along whichever axis the drag
+// follows most, and stops exactly where it was released.
+let freeDraw = null; // {x0, y0, x1, y1}
+// Snap a coordinate to a nearby wall, divider or divider end, otherwise to the grid, so that two free
+// dividers can meet at exactly the same point
+function magnet(value, axis, p) {
+  const along = axis === 'x' ? 'v' : 'h';
+  const far = axis === 'x' ? p.W : p.D;
+  const candidates = [p.INSET, far - p.INSET];
+  for (const q of view.planks) candidates.push(...(q.o === along ? [q.pos] : [q.a, q.b]));
+  let best = null;
+  for (const c of candidates) if (Math.abs(c - value) <= 6 && (best === null || Math.abs(c - value) < Math.abs(best - value))) best = c;
+  return best ?? snap(value, p);
+}
+function freeSegment(f) {
+  if (!f || f.x1 === undefined) return null;
+  const horizontal = Math.abs(f.x1 - f.x0) >= Math.abs(f.y1 - f.y0);
+  const [from, to] = horizontal ? [f.x0, f.x1] : [f.y0, f.y1];
+  const a = Math.min(from, to), b = Math.max(from, to);
+  return b - a < 1 ? null : {o: horizontal ? 'h' : 'v', pos: horizontal ? f.y0 : f.x0, a, b};
+}
+const freePoint = (ev, p) => { const q = toMM(ev); return {x: magnet(q.x, 'x', p), y: magnet(q.y, 'y', p)}; };
+svg.addEventListener('mousedown', ev => {
+  if (tool === 'f' && ev.button === 0) {
+    const p = P(), q = toMM(ev);
+    if (q.x < 0 || q.y < 0 || q.x > p.W || q.y > p.D) return;
+    const start = freePoint(ev, p);
+    freeDraw = {x0: start.x, y0: start.y};
+    ev.preventDefault();
+    return;
+  }
+  if (tool !== 's' || ev.button !== 0) return;
+  const q = toMM(ev);
+  if (hitNode(q)) return;
+  const pl = hitPlank(q);
+  if (!pl) return;
+  drag = {id: pl.id, moved: false, startX: ev.clientX, startY: ev.clientY};
+  ev.preventDefault();
+});
+document.addEventListener('mousemove', ev => {
+  if (freeDraw) {
+    const end = freePoint(ev, P());
+    freeDraw.x1 = end.x; freeDraw.y1 = end.y;
+    const seg = freeSegment(freeDraw);
+    $('coord').textContent = seg ? `${seg.o === 'h' ? 'x' : 'y'} ${formatCoord(seg.a, units)} to ${formatCoord(seg.b, units)} · ${Lu(seg.b - seg.a)}` : '';
+    drawPlan();
+    return;
+  }
+  if (!drag) return;
+  const u = user.find(x => x.id === drag.id);
+  if (!u) { drag = null; return; }
+  if (!drag.moved && Math.hypot(ev.clientX - drag.startX, ev.clientY - drag.startY) < 4) return;
+  const p = P(), q = toMM(ev);
+  const pos = snap(u.o === 'v' ? q.x : q.y, p);
+  const limit = u.o === 'v' ? p.W : p.D;
+  // Stay inside the drawer and off a divider that is already there
+  if (pos === u.pos || pos <= 0 || pos >= limit || user.some(x => x !== u && x.o === u.o && x.pos === pos)) return;
+  drag.links ??= linksFor(user, view.planks, u); // taken before anything moves
+  if (!moveAllowed(drag.links, pos)) return;
+  if (!drag.moved) { remember(); drag.moved = true; selected = u.id; selNode = focusType = cutFocus = null; }
+  applyMove(u, drag.links, pos);
+  $('coord').textContent = `${u.o === 'v' ? 'x' : 'y'} ${formatCoord(pos, units)} ${U()}`;
+  render();
+});
+document.addEventListener('mouseup', () => {
+  if (freeDraw) {
+    const p = P(), seg = freeSegment(freeDraw);
+    freeDraw = null;
+    if (seg) {
+      const limit = seg.o === 'v' ? p.D : p.W, across = seg.o === 'v' ? p.W : p.D;
+      const a = Math.max(0, seg.a), b = Math.min(limit, seg.b);
+      if (b - a < 1 || seg.pos <= 0 || seg.pos >= across) toast('A free divider has to start and end inside the drawer');
+      else if (view.planks.some(q => q.o === seg.o && q.pos === seg.pos && q.a <= a + EPS && q.b >= b - EPS)) toast('A divider already exists there');
+      else { remember(); user.push({id: nextId++, o: seg.o, pos: seg.pos, anchor: (a + b) / 2, a, b}); }
+    }
+    render();
+    return;
+  }
+  if (!drag) return;
+  if (drag.moved) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+  drag = null;
+});
+svg.addEventListener('mousemove', ev => {
+  if (drag) return;
+  const q = toMM(ev); hover = {x:q.x, y:q.y};
+  svg.style.cursor = tool === 'f' ? 'crosshair' : tool === 's' && view && (hitPlank(q) && !hitNode(q)) ? 'grab' : '';
+  const cell = view && cellAt(view, hover);
+  $('coord').textContent = `x ${formatCoord(q.x, units)} · y ${formatCoord(q.y, units)} ${U()}` + (cell ? ` · compartment ${L(cell.w)} × ${L(cell.h)} ${U()} inside` : '');
+  // Only redraw when the divider preview or the compartment under the cursor changed
+  const g = JSON.stringify([tool === 'v' || tool === 'h' ? ghost(P()) : null, cell && [cell.ox0, cell.oy0]]);
+  if (g !== lastGhost) { lastGhost = g; drawPlan(); }
+});
+svg.addEventListener('mouseleave', () => { if (drag) return; hover = null; lastGhost = null; drawPlan(); });
+svg.addEventListener('click', ev => {
+  if (suppressClick || tool === 'f') return;
+  const p = P(), q = toMM(ev);
+  const node = hitNode(q);
+  if (node) { selNode = key(node); focusType = node.type; selected = null; cutFocus = null; render(); return; }
+  if (tool === 's') {
+    const pl = hitPlank(q);
+    selected = pl ? pl.id : null; selNode = focusType = null; cutFocus = null; render(); return;
+  }
+  if (q.x <= 0 || q.y <= 0 || q.x >= p.W || q.y >= p.D) return;
+  const g = ghost(p);
+  if (!g) return toast('Cannot place a divider there');
+  const dup = view.planks.some(pl => pl.o === g.o && pl.pos === g.pos && pl.a <= g.a + EPS && pl.b >= g.b - EPS);
+  if (dup) return toast('A divider already exists there');
+  remember();
+  user.push({id:nextId++, o:tool, pos:g.pos, anchor:tool === 'v' ? q.y : q.x});
+  render();
+});
+$('conns').addEventListener('click', e => {
+  const row = e.target.closest('tr[data-type]');
+  if (!row) return;
+  focusType = focusType === row.dataset.type ? null : row.dataset.type;
+  selNode = null; cutFocus = null; render();
+});
+$('planks').addEventListener('click', e => {
+  const row = e.target.closest('tr[data-len]');
+  if (!row) return;
+  const len = +row.dataset.len;
+  cutFocus = cutFocus === len ? null : len;
+  selNode = focusType = null; selected = null; render();
+});
+function delSel() { remember(); user = user.filter(u => u.id !== selected); selected = null; render(); }
+$('resetTees').onclick = () => { remember(); junctions = {}; render(); };
+$('undo').onclick = undo;
+$('redo').onclick = redo;
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && !['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
+    const k = e.key.toLowerCase();
+    if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (k === 'y') { e.preventDefault(); redo(); return; }
+  }
+  if (e.key === 'Escape') {
+    if (!$('itemsOverlay').hidden) { closeItems(); return; }
+    if (freeDraw) { freeDraw = null; render(); return; }
+    selNode = focusType = selected = cutFocus = null; render(); return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected && e.target.tagName !== 'INPUT') delSel();
+});
+
+// What the selected tool does, shown under the plan
+const HINTS = {
+  v: 'Click in the drawer to place a vertical divider. It runs to the nearest wall or earlier divider.',
+  h: 'Click in the drawer to place a horizontal divider. It runs to the nearest wall or earlier divider.',
+  f: 'Press where the divider starts and drag to where it ends. Two can meet to make a corner.',
+  s: 'Click a divider to select it, drag to move it, Delete to remove it. Click a connector to preview it.',
+};
+function setTool(t) {
+  $('msg').textContent = HINTS[t];
+  tool = t; selected = t === 's' ? selected : null;
+  ['V','H','F','S'].forEach(k => $('t' + k).classList.toggle('active', k.toLowerCase() === t));
+  freeDraw = null;
+  svg.style.cursor = t === 'f' ? 'crosshair' : '';
+  render();
+}
+$('tV').onclick = () => setTool('v'); $('tH').onclick = () => setTool('h'); $('tF').onclick = () => setTool('f'); $('tS').onclick = () => setTool('s');
+$('clear').onclick = () => { if (user.length) remember(); user = []; selected = selNode = focusType = cutFocus = null; labels = null; render(); };
+// Ticking "Closed top" fills in the smallest height that fits the plank under the roof. It then
+// follows the plank until you type your own height. A shorter height is allowed but gets a warning.
+let heightFollowsPlank = false;
+function syncCap(source) {
+  const closed = $('CAP').checked;
+  const minimum = +(mmOf('PH') + mmOf('CW')).toFixed(2);
+  if (source === 'CAP') heightFollowsPlank = closed;
+  else if (source === 'CH') heightFollowsPlank = false;
+  if (closed && heightFollowsPlank) show('CH', minimum);
+  const tooShort = closed && mmOf('CH') < minimum;
+  $('capHint').textContent = tooShort ? `Too short: a ${Lu(mmOf('PH'))} plank needs at least ${Lu(minimum)} under the roof.` : '';
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { if (i.id !== 'optRoom') { touched(); syncCap(i.id); render(); } }));
+// ---------- STL generation (Cadova, compiled to WebAssembly, runs in a worker) ----------
+const MODEL_VERSION = "__CADOVA_VERSION__";
+const genButton = $('gen');
+const builder = new ModelBuilder(new URL('./?v=' + MODEL_VERSION, location.href).href, data => {
+  if (data.type === 'progress' && data.total) genButton.textContent = `Loading generator… ${Math.round(data.received / data.total * 100)}%`;
+  else if (data.type === 'compiling') genButton.textContent = 'Preparing generator…';
+});
+// The Swift source of the connectors, as one file generated at build time, goes into the Cadova Playground link
+fetch(new URL('./cadova-model.swift', location.href))
+  .then(r => r.ok ? r.text() : Promise.reject(new Error(r.status)))
+  .then(playgroundUrl)
+  .then(url => { $('playground').href = url; })
+  .catch(() => {});   // without it the link just opens the playground
+
+// What each connector is for, from the model itself
+const summaries = {};
+builder.load().then(({catalog}) => {
+  for (const m of catalog.models) summaries[m.name] = m.description;
+  genButton.disabled = false; genButton.textContent = 'Generate STL files';
+  $('fitTest').disabled = false;
+  renderInfo(view);
+}).catch(e => {
+  genButton.textContent = 'Generator failed to load';
+  toast('Could not load the generator: ' + e.message);
+});
+
+// Hands the browser a file to download
+function saveFile(name, data, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], {type}));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+const readSettings = () => {
+  const p = P();
+  return {'Plank thickness': p.T, 'Connector height': mmOf('CH'), 'Arm length': p.ARM, 'Wall thickness': p.CW, 'Clearance': p.CL,
+          'Outer corner radius': mmOf('OR'), 'Inner corner radius': mmOf('IR'), 'Closed top': $('CAP').checked};
+};
+// The worker handles one request at a time, so preview and generate requests wait in line
+let chain = Promise.resolve();
+const enqueue = task => { const run = chain.then(task); chain = run.catch(() => {}); return run; };
+
+// STL bytes for one connector type, cached by type and settings
+const stlCache = new Map();
+function buildStl(type, settings) {
+  const cacheKey = type + JSON.stringify(settings);
+  if (stlCache.has(cacheKey)) return Promise.resolve(stlCache.get(cacheKey));
+  return enqueue(async () => {
+    const { catalog } = await builder.load();
+    const model = catalog.models.find(m => m.name === type); // models are named after the connector type
+    if (!model) throw new Error(`The generator has no model for "${type}"`);
+    const values = {};
+    for (const [label, value] of Object.entries(settings)) {
+      const param = model.parameters.find(q => q.label === label);
+      if (!param) throw new Error(`Unknown setting "${label}"`);
+      if (param.type !== 'boolean' && !(value >= param.minimum && value <= param.maximum))
+        throw new Error(`${label} must be between ${Lu(param.minimum)} and ${Lu(param.maximum)}`);
+      values[param.key] = value;
+    }
+    const result = await builder.export(model.name, values);
+    if (!result.data) throw new Error(`Could not build the ${type} connector`);
+    if (stlCache.size > 40) stlCache.clear();
+    stlCache.set(cacheKey, result.data);
+    return result.data;
+  });
+}
+
+$('fitTest').onclick = async () => {
+  const p = P();
+  try {
+    saveFile('fit-test.stl', await buildStl('fit-test', {'Plank thickness': p.T, 'Arm length': p.ARM, 'Wall thickness': p.CW}), 'model/stl');
+    toast('Downloaded fit-test.stl');
+  } catch (e) {
+    toast('Could not build the fit test: ' + e.message);
+  }
+};
+
+genButton.onclick = async () => {
+  const counts = connectorCounts(compute());
+  const types = Object.keys(counts);
+  if (!types.length) return toast('Add some dividers first');
+  const settings = readSettings();
+  genButton.disabled = true;
+  try {
+    const files = [];
+    const plan = compute(), p = plan.p, planks = cutList(plan);
+    let list = `Planks to cut (quantity x length x height x thickness, ${U()}):\n`
+      + planks.map(([len, qty]) => `  ${qty} x ${formatCut(len, units)} x ${formatCut(p.PH, units)} x ${formatCut(p.T, units)}\n`).join('')
+      + '\nConnectors to print:\n';
+    for (const [i, type] of types.entries()) {
+      genButton.textContent = `Generating ${i + 1} of ${types.length}…`;
+      files.push({name: `${type}.stl`, data: await buildStl(type, settings)});
+      list += `  ${counts[type]} x ${type}.stl\n`;
+    }
+    files.push({name: 'parts-list.txt', data: new TextEncoder().encode(list)});
+    saveFile('drawer-connectors.zip', makeZip(files), 'application/zip');
+    toast('Downloaded drawer-connectors.zip');
+  } catch (e) {
+    toast('Generation failed: ' + e.message);
+  } finally {
+    genButton.disabled = false; genButton.textContent = 'Generate STL files';
+  }
+};
+
+// Minimal ZIP writer ("stored", no compression). STL files are small, so this avoids a dependency.
+const CRC_TABLE = Array.from({length: 256}, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
+  return n >>> 0;
+});
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const header = (size, fn) => { const d = new DataView(new ArrayBuffer(size)); fn(d); return new Uint8Array(d.buffer); };
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data);
+    const local = header(30, d => {
+      d.setUint32(0, 0x04034b50, true); d.setUint16(4, 20, true); d.setUint16(6, 0x0800, true);
+      d.setUint16(8, 0, true); d.setUint16(10, 0, true); d.setUint16(12, 0x0021, true);
+      d.setUint32(14, crc, true); d.setUint32(18, f.data.length, true); d.setUint32(22, f.data.length, true);
+      d.setUint16(26, name.length, true); d.setUint16(28, 0, true);
+    });
+    central.push(header(46, d => {
+      d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true);
+      d.setUint16(10, 0, true); d.setUint16(12, 0, true); d.setUint16(14, 0x0021, true);
+      d.setUint32(16, crc, true); d.setUint32(20, f.data.length, true); d.setUint32(24, f.data.length, true);
+      d.setUint16(28, name.length, true); d.setUint32(42, offset, true);
+    }), name);
+    parts.push(local, name, f.data);
+    offset += 30 + name.length + f.data.length;
+  }
+  const size = central.reduce((n, c) => n + c.length, 0);
+  const end = header(22, d => {
+    d.setUint32(0, 0x06054b50, true); d.setUint16(8, files.length, true); d.setUint16(10, files.length, true);
+    d.setUint32(12, size, true); d.setUint32(16, offset, true);
+  });
+  return new Blob([...parts, ...central, end]);
+}
+
+// ---------- Connector preview (three.js) ----------
+const ANGLE = {E: 0, N: 90, W: 180, S: 270};        // N = top of the plan = +Y in the model
+const CANONICAL_ARMS = {                              // arms of each connector as modelled
+  centre: ['E','N','W','S'], centreThrough: ['E','N','W','S'], edge: ['E','N','W'], ongoing: ['E','N','W'],
+  corner: ['E','N'], straight: ['E','W'], end: ['E'],
+};
+const COMPASS = {N: 'north', E: 'east', S: 'south', W: 'west'};
+
+// The directions a connector must reach in the plan. Where a plank runs through, that is the directions
+// of the plank running through, plus those of the planks that end on it.
+function neededArms(n) {
+  if (!n.through.length) return n.arms;
+  return [...n.arms, ...(n.through[0].o === 'h' ? ['E', 'W'] : ['N', 'S'])];
+}
+// Quarter turns (counter-clockwise, seen from above) that point the modelled connector like the plan
+function quarterTurns(n) {
+  // The model has its through plank along X, and the planks that end on it to the north and south
+  if (n.type === 'centreThrough') return n.through[0].o === 'v' ? 1 : 0;
+  const need = new Set(neededArms(n).map(d => ANGLE[d]));
+  for (let k = 0; k < 4; k++) {
+    const have = CANONICAL_ARMS[n.type].map(d => (ANGLE[d] + 90 * k) % 360);
+    if (have.length === need.size && have.every(a => need.has(a))) return k;
+  }
+  return 0;
+}
+
+function renderInfo(m) {
+  const n = selNode && m.nodes.find(q => key(q) === selNode);
+  const box = $('pvInfo');
+  if (!focusType) { box.innerHTML = ''; return; }
+  const t = TYPES[focusType], count = m.nodes.filter(q => q.type === focusType).length;
+  let html = `<b>${badge(focusType)}${t.label} connector</b>`;
+  html += `<div class="sub">${summaries[focusType] ?? ''}</div>`;
+  if (n) {
+    const arms = neededArms(n).map(d => COMPASS[d]).join(', ');
+    html += `<div class="sub">At x ${formatCoord(n.x, units)}, y ${formatCoord(n.y, units)} ${U()} · planks to the ${arms} (north is the top of the plan)</div>`;
+    const tee = m.tees.get(key(n));
+    if (tee?.kind === 'crossing') {
+      const now = tee.keep ?? 'cut';
+      const choose = (value, text) => `<button class="small${now === value ? ' on' : ''}" data-act="choice" data-value="${value}">${text}</button>`;
+      html += `<div class="sub">Two planks cross here. Which one runs through whole?</div>`
+        + `<div class="choices">${choose('cut', 'Neither: cut both')}${choose('h', 'Horizontal')}${choose('v', 'Vertical')}</div>`;
+    } else if (tee?.kind === 'twoSided') {
+      html += `<div class="sub"><button data-act="tee">${tee.cut ? 'Keep the long plank whole (one plank through)' : 'Cut the long plank in two (four planks)'}</button></div>`;
+    } else if (tee) {
+      const label = tee.join ? (tee.cut ? 'Join into one long plank (ongoing)' : 'Split into two planks (edge)')
+        : (tee.cut ? 'Keep the long plank whole (ongoing)' : 'Cut the long plank here (edge)');
+      html += `<div class="sub"><button data-act="tee">${label}</button></div>`;
+    }
+    else if (n.type === 'edge') html += `<div class="sub">Three separate planks meet here and none of them runs through, so there is no long plank to keep whole.</div>`;
+    const cuts = segmentsAt(m, n).map(s => s.len);
+    html += `<div class="sub">Highlighted planks, cut length: ${cuts.map(c => formatCut(c, units)).join(', ')} ${U()}</div>`;
+  } else {
+    html += `<div class="sub">${count} in your layout. Click one on the plan to see how it sits.</div>`;
+  }
+  box.innerHTML = html;
+}
+
+// Change the selected junction: a T between edge (cut) and ongoing (whole), planks on both sides between cut and
+// whole, a crossing between cutting both and keeping either whole
+$('pvInfo').addEventListener('click', e => {
+  const act = e.target.dataset?.act, tee = selNode && view.tees.get(selNode);
+  if (!act || !tee) return;
+  let choice;
+  if (act === 'tee' && tee.kind !== 'crossing') choice = tee.cut ? 'through' : 'cut';                        // a T, or planks on both sides
+  else if (act === 'choice' && tee.kind === 'crossing' && ['cut', 'h', 'v'].includes(e.target.dataset.value)) choice = e.target.dataset.value;
+  else return;
+  remember();
+  junctions[selNode] = choice;
+  const here = key => compute().nodes.find(n => key === `${n.x.toFixed(1)},${n.y.toFixed(1)}`);
+  focusType = here(selNode)?.type ?? focusType;
+  render();
+});
+
+const pvWrap = $('pvWrap'), pvCanvas = $('pv'), pvMsg = $('pvMsg');
+const pvView = {theta: -Math.PI / 2 - 0.6, phi: 1.0, radius: 80};
+const pvTarget = new THREE.Vector3();
+let pvRenderer = null, pvScene = null, pvCamera = null, pvObject = null, pvRatio = 0;
+const pvMessage = text => { pvMsg.textContent = text; pvMsg.style.display = text ? 'flex' : 'none'; };
+
+function pvInit() {
+  if (pvRenderer) return true;
+  try {
+    pvRenderer = new THREE.WebGLRenderer({canvas: pvCanvas, antialias: true, alpha: true});
+  } catch (e) { pvMessage('The 3D preview needs WebGL, which is not available.'); return false; }
+  pvRenderer.setPixelRatio(window.devicePixelRatio || 1);
+  pvScene = new THREE.Scene();
+  pvCamera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
+  pvCamera.up.set(0, 0, 1);
+  pvScene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
+  const light = new THREE.DirectionalLight(0xffffff, 2.4);
+  light.position.set(-1, -2, 3);
+  pvScene.add(light);
+  new ResizeObserver(pvDraw).observe(pvWrap);
+  // Drag to orbit, wheel to zoom
+  let drag = null;
+  pvCanvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; pvCanvas.setPointerCapture(e.pointerId); });
+  pvCanvas.addEventListener('pointerup', () => { drag = null; });
+  pvCanvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    pvView.theta -= (e.clientX - drag.x) * 0.01;
+    pvView.phi = Math.min(Math.PI - 0.1, Math.max(0.1, pvView.phi - (e.clientY - drag.y) * 0.01));
+    drag = {x: e.clientX, y: e.clientY};
+    pvDraw();
+  });
+  pvCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    pvView.radius = Math.min(500, Math.max(10, pvView.radius * Math.exp(e.deltaY * 0.001)));
+    pvDraw();
+  }, {passive: false});
+  return true;
+}
+
+function pvDraw() {
+  if (!pvRenderer) return;
+  const w = pvWrap.clientWidth, h = pvWrap.clientHeight;
+  if (!w || !h) return;
+  pvRenderer.setSize(w, h, false);
+  pvCamera.aspect = w / h;
+  pvCamera.updateProjectionMatrix();
+  const {theta, phi, radius} = pvView;
+  pvCamera.position.set(
+    pvTarget.x + radius * Math.sin(phi) * Math.cos(theta),
+    pvTarget.y + radius * Math.sin(phi) * Math.sin(theta),
+    pvTarget.z + radius * Math.cos(phi));
+  pvCamera.lookAt(pvTarget);
+  pvRenderer.render(pvScene, pvCamera);
+}
+
+// Binary STL to a geometry with flat shading
+function parseStl(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = view.getUint32(80, true), positions = new Float32Array(count * 9);
+  for (let i = 0; i < count; i++)
+    for (let k = 0; k < 9; k++) positions[i * 9 + k] = view.getFloat32(84 + i * 50 + 12 + k * 4, true);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function showModel(bytes, type, turns) {
+  if (!pvInit()) return;
+  if (pvObject) { pvScene.remove(pvObject); pvObject.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
+  const geometry = parseStl(bytes);
+  pvObject = new THREE.Group();
+  pvObject.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({color: TYPES[type].color, roughness: .6})));
+  pvObject.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30),
+    new THREE.LineBasicMaterial({color: 0x000000, transparent: true, opacity: .45})));
+  pvObject.rotation.z = turns * Math.PI / 2;
+  pvScene.add(pvObject);
+  const box = new THREE.Box3().setFromObject(pvObject), size = box.getSize(new THREE.Vector3());
+  box.getCenter(pvTarget);
+  pvView.radius = Math.max(size.x, size.y, size.z) * 2.4;
+  pvMessage('');
+  pvDraw();
+}
+
+// Rebuilds the preview only when what it shows has changed
+let pvSignature = '', pvTimer = null, pvSequence = 0;
+function previewTarget() {
+  if (!focusType) return null;
+  const n = selNode && view.nodes.find(q => key(q) === selNode);
+  return {type: focusType, turns: n ? quarterTurns(n) : 0};
+}
+function schedulePreview() {
+  const target = previewTarget();
+  const signature = JSON.stringify([target, readSettings()]);
+  if (signature === pvSignature) return;
+  pvSignature = signature;
+  clearTimeout(pvTimer);
+  if (!target) {
+    ++pvSequence;
+    if (pvObject) { pvScene.remove(pvObject); pvObject = null; pvDraw(); }
+    pvMessage('Click a connector on the plan, or a row in the list, to preview it.');
+    return;
+  }
+  pvTimer = setTimeout(async () => {
+    const sequence = ++pvSequence;
+    pvMessage('Building preview…');
+    try {
+      const bytes = await buildStl(target.type, readSettings());
+      if (sequence === pvSequence) showModel(bytes, target.type, target.turns);
+    } catch (e) {
+      if (sequence === pvSequence) pvMessage(e.message);
+    }
+  }, 200);
+}
+pvMessage('Click a connector on the plan, or a row in the list, to preview it.');
+
+// ---------- Suggest a layout from a list of items ----------
+// Rough starting sizes of the space each item needs, in mm: length (front to back) and width
+const PRESETS = [
+  ['Fork', 200, 35], ['Spoon', 200, 45], ['Knife', 230, 30], ['Teaspoon', 150, 35], ['Ladle', 320, 90],
+  ['Spatula', 320, 80], ['Whisk', 300, 70], ['Peeler', 170, 45], ['Scissors', 200, 90], ['Pliers', 200, 80],
+  ['Screwdrivers', 230, 60], ['Pens and pencils', 190, 50], ['Ruler', 330, 40], ['Tape measure', 90, 90],
+  ['Batteries', 100, 70], ['Cables', 160, 110],
+];
+$('presetSelect').innerHTML = PRESETS.map(([name, l, w], i) => `<option value="${i}">${name} (${l} × ${w})</option>`).join('');
+
+function renderItems() {
+  $('itemsTable').innerHTML = items.length
+    ? `<tr><th>Item</th><th title="Front to back">Length (${U()})</th><th title="Left to right">Width (${U()})</th><th>Count</th><th></th></tr>`
+      + items.map((it, i) => `<tr data-i="${i}">
+          <td><input type="text" data-f="name" value="${escapeHtml(it.name)}" aria-label="Name"></td>
+          <td><input type="text" inputmode="decimal" autocomplete="off" data-f="length" value="${formatField(it.length, units)}" aria-label="Length"></td>
+          <td><input type="text" inputmode="decimal" autocomplete="off" data-f="width" value="${formatField(it.width, units)}" aria-label="Width"></td>
+          <td><input type="number" data-f="count" value="${it.count}" min="1" step="1" aria-label="Count"></td>
+          <td><button data-del title="Remove">×</button></td></tr>`).join('')
+    : '<tr><td class="hint">No items yet. Pick one below, or add a custom item.</td></tr>';
+  $('optRotate').checked = itemOptions.rotate;
+  show('optRoom', itemOptions.room);
+  $('modeFill').checked = itemOptions.mode === 'fill';
+  $('modeSnug').checked = itemOptions.mode === 'snug';
+}
+const openItems = () => { $('suggestMsg').textContent = ''; renderItems(); $('itemsOverlay').hidden = false; };
+const closeItems = () => { $('itemsOverlay').hidden = true; };
+$('suggest').onclick = openItems;
+$('suggestClose').onclick = closeItems;
+$('itemsOverlay').addEventListener('click', e => { if (e.target === $('itemsOverlay')) closeItems(); });
+$('addPreset').onclick = () => {
+  const [name, length, width] = PRESETS[+$('presetSelect').value];
+  items.push({name, length, width, count: 1}); renderItems(); changed();
+};
+$('addCustom').onclick = () => { items.push({name: 'Item', length: 100, width: 50, count: 1}); renderItems(); changed(); };
+$('itemsTable').addEventListener('input', e => {
+  const row = e.target.closest('tr[data-i]'), field = e.target.dataset.f;
+  if (!row || !field) return;
+  const value = field === 'name' ? e.target.value : field === 'count' ? +e.target.value : parseLength(e.target.value, units);
+  if (field !== 'name') e.target.classList.toggle('bad', !(value > 0));
+  if (field === 'name' || value > 0) items[+row.dataset.i][field] = value;
+  changed();
+});
+$('itemsTable').addEventListener('click', e => {
+  const row = e.target.closest('tr[data-i]');
+  if (!row || !e.target.hasAttribute('data-del')) return;
+  items.splice(+row.dataset.i, 1); renderItems(); changed();
+});
+for (const id of ['optRotate', 'optRoom', 'modeFill', 'modeSnug']) {
+  $(id).addEventListener('input', () => {
+    itemOptions = {rotate: $('optRotate').checked, room: Math.max(0, mmOf('optRoom') || 0), mode: $('modeSnug').checked ? 'snug' : 'fill'};
+    changed();
+  });
+}
+
+$('suggestRun').onclick = () => {
+  const p = P(), message = $('suggestMsg');
+  const result = suggestLayout({W: p.W, D: p.D, T: p.T, frame: p.FRAME, frameInset: p.INSET, items, ...itemOptions, format: {length: v => Lu(v), area: v => formatArea(v, units)}});
+  message.className = result.ok ? '' : 'bad';
+  message.textContent = result.message;
+  if (!result.ok) return;
+  remember();
+  user = result.dividers.map(d => ({id: nextId++, o: d.o, pos: d.pos, anchor: d.anchor}));
+  selected = selNode = focusType = cutFocus = null;
+  labels = {cells: result.cells, sig: null};
+  closeItems();
+  labels.sig = layoutSignature();
+  render();
+  toast(result.message);
+};
+// ---------- Switching between millimetres and inches ----------
+function updateFitHint() {
+  const step = units === 'in' ? '0.1 mm (about 0.004 in)' : '0.1 mm';
+  $('fitHint').textContent = `Slide a scrap of your plank into each slot. The narrowest is next to the cut corner, each one ${step} wider. Enter the clearance of the one that fits best.`;
+}
+function applyUnits(next, redraw = true) {
+  units = next === 'in' ? 'in' : 'mm';
+  $('uMM').classList.toggle('active', units === 'mm');
+  $('uIN').classList.toggle('active', units === 'in');
+  for (const box of document.querySelectorAll('input[data-len]')) { box.classList.remove('bad'); box.value = formatField(+box.dataset.mm, units); }
+  for (const label of document.querySelectorAll('.unit')) label.textContent = U();
+  updateFitHint();
+  if (!$('itemsOverlay').hidden) renderItems();
+  if (redraw) render();
+}
+function setUnits(next) {
+  if (next === units) return;
+  touched();
+  // The grid follows the unit: 10 mm, or a quarter of an inch
+  if (next === 'in' && Math.abs(mmOf('SNAP') - 10) < 1e-9) $('SNAP').dataset.mm = 6.35;
+  else if (next === 'mm' && Math.abs(mmOf('SNAP') - 6.35) < 1e-9) $('SNAP').dataset.mm = 10;
+  applyUnits(next);
+}
+$('uMM').onclick = () => setUnits('mm');
+$('uIN').onclick = () => setUnits('in');
+updateFitHint();
+
+// ---------- Saving, sharing and exporting the cut list ----------
+const FIELDS = ['W', 'D', 'T', 'PH', 'CH', 'ARM', 'CW', 'CL', 'OR', 'IR', 'SNAP'];
+const CHECKS = ['FRAME', 'SPLIT', 'CAP'];
+const STORAGE_KEY = 'drawer-organizer-layout';
+
+const getState = () => ({
+  units,
+  fields: Object.fromEntries(FIELDS.map(id => [id, mmOf(id)])),   // always in mm
+  checks: Object.fromEntries(CHECKS.map(id => [id, $(id).checked])),
+  dividers: user.map(u => u.a === undefined ? [u.o, u.pos, Math.round(u.anchor)] : [u.o, u.pos, Math.round(u.anchor), u.a, u.b]),
+  items, itemOptions, junctions,
+});
+
+// Returns false when the data is not a layout, leaving the page unchanged
+function setState(state) {
+  const valid = state && typeof state === 'object' && Array.isArray(state.dividers)
+    && state.dividers.every(d => Array.isArray(d) && (d[0] === 'h' || d[0] === 'v') && Number.isFinite(d[1]) && Number.isFinite(d[2])
+      && (d.length === 3 || (d.length === 5 && Number.isFinite(d[3]) && Number.isFinite(d[4]) && d[3] < d[4])));
+  if (!valid) return false;
+  if (state.units === 'in' || state.units === 'mm') applyUnits(state.units, false);
+  for (const id of FIELDS) if (state.fields?.[id] !== undefined && Number.isFinite(+state.fields[id])) show(id, +state.fields[id]);
+  for (const id of CHECKS) if (typeof state.checks?.[id] === 'boolean') $(id).checked = state.checks[id];
+  user = state.dividers.map(([o, pos, anchor, a, b]) => ({id: nextId++, o, pos, anchor, ...(a === undefined ? {} : {a, b})}));
+  junctions = {};
+  if (state.junctions && typeof state.junctions === 'object') {
+    for (const [k, v] of Object.entries(state.junctions).slice(0, 500)) {
+      if (/^-?[\d.]+,-?[\d.]+$/.test(k) && ['cut', 'through', 'h', 'v'].includes(v)) junctions[k] = v;
+    }
+  }
+  if (Array.isArray(state.items)) {
+    items = state.items.filter(i => i && typeof i.name === 'string' && i.length > 0 && i.width > 0)
+      .map(i => ({name: i.name.slice(0, 60), length: +i.length, width: +i.width, count: Math.max(1, Math.round(+i.count || 1))}));
+  }
+  const o = state.itemOptions;
+  if (o && typeof o === 'object') {
+    itemOptions = {
+      rotate: o.rotate !== false,
+      room: Number.isFinite(+o.room) && +o.room >= 0 ? +o.room : 4,
+      mode: o.mode === 'snug' ? 'snug' : 'fill',
+    };
+  }
+  return true;
+}
+
+// A shared layout in the link wins over the one saved in this browser
+function restoreState() {
+  try {
+    const shared = new URLSearchParams(location.hash.slice(1)).get('l');
+    if (shared) {
+      const json = decodeURIComponent(escape(atob(shared.replace(/-/g, '+').replace(/_/g, '/'))));
+      if (setState(JSON.parse(json))) { fromLink = true; return true; }
+    }
+  } catch (e) { /* not a valid link: fall through to the saved layout */ }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && setState(JSON.parse(saved))) return true;
+  } catch (e) { /* storage unavailable or damaged */ }
+  return false;
+}
+
+// A layout opened from a link is not saved over the visitor's own layout until they change something. The
+// link stays in the address bar until then, so reloading shows the same layout, and after that it is
+// removed, so reloading shows their edits instead of the old link.
+let fromLink = false;
+function touched() {
+  if (!fromLink) return;
+  fromLink = false;
+  history.replaceState(null, '', location.pathname + location.search);
+}
+function changed() { touched(); scheduleSave(); }
+
+let saveTimer = null;
+function scheduleSave() {
+  if (fromLink) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(getState())); } catch (e) {} }, 300);
+}
+
+async function copyText(text, message) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(message);
+  } catch (e) {
+    window.prompt('Copy this:', text);
+  }
+}
+
+$('share').onclick = () => {
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(getState())))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = new URL(location.href);
+  url.hash = 'l=' + encoded;
+  copyText(url.href, 'Link copied');
+};
+
+$('copyCuts').onclick = () => {
+  const p = P(), rows = cutList(view);
+  if (!rows.length) return toast('No planks yet');
+  const lines = rows.map(([len, qty]) => `${qty} x ${formatCut(len, units)} x ${formatCut(p.PH, units)} x ${formatCut(p.T, units)}`);
+  copyText(`Cut list (quantity x length x height x thickness, ${U()})\n${lines.join('\n')}`, 'Cut list copied');
+};
+
+$('csvCuts').onclick = () => {
+  const p = P(), rows = cutList(view);
+  if (!rows.length) return toast('No planks yet');
+  const csv = `length_${U()},height_${U()},thickness_${U()},quantity\n` + rows.map(([len, qty]) => `${formatDecimal(len, units)},${formatDecimal(p.PH, units)},${formatDecimal(p.T, units)},${qty}`).join('\n') + '\n';
+  saveFile('cut-list.csv', csv, 'text/csv');
+};
+
+let tt;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 2600); }
+
+$('msg').textContent = HINTS[tool];
+// Start from a shared link or the saved layout, otherwise a small example
+const restored = restoreState();
+heightFollowsPlank = $('CAP').checked && Math.abs(mmOf('CH') - (mmOf('PH') + mmOf('CW'))) < 0.005;
+syncCap();
+if (!restored) {
+  user.push({id:nextId++, o:'v', pos:210, anchor:150});
+  user.push({id:nextId++, o:'h', pos:150, anchor:100});
+  user.push({id:nextId++, o:'h', pos:80, anchor:320});
+}
+render();
+</script>
+</body>
+</html>

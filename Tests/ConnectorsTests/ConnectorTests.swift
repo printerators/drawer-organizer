@@ -1,0 +1,287 @@
+import Cadova
+import Testing
+@testable import Connectors
+
+/// Reference dimensions: plank 4, clearance 0.2, wall 1.6, arm 20, height 30.
+/// Derived by hand: slot width 4.2, hub width 7.4, arm 20 + half hub 3.7 = 23.7 from the centre.
+private let dimensions = ConnectorDimensions(plankThickness: 4, height: 30, armLength: 20, wallThickness: 1.6)
+
+private struct Expected {
+    var type: ConnectorType
+    var width: Double   // X size
+    var depth: Double   // Y size
+    var area: Double    // footprint area, mm²
+    var extraVolume: Double = 0  // volume not accounted for by area × height
+}
+
+private let hub = 7.4 * 7.4          // 54.76
+private let arm = 20 * 7.4           // 148 per arm (beyond the hub)
+private let slot = 20 * 4.2          // 84 per tip slot
+
+private let cases: [Expected] = [
+    .init(type: .centre,   width: 47.4, depth: 47.4, area: hub + 4 * arm - 4 * slot),
+    // One plank runs through (a 47.4 x 4.2 slot with a 1.6 floor) and a plank ends on each side: two tip slots
+    .init(type: .centreThrough, width: 47.4, depth: 47.4, area: hub + 4 * arm - 2 * slot,
+          extraVolume: -47.4 * 4.2 * (30 - 1.6)),
+    .init(type: .edge,     width: 47.4, depth: 27.4, area: hub + 3 * arm - 3 * slot),
+    .init(type: .corner,   width: 27.4, depth: 27.4, area: hub + 2 * arm - 2 * slot),
+    .init(type: .straight, width: 47.4, depth: 7.4,  area: hub + 2 * arm - 2 * slot),
+    // Through slot spans the full 47.4 length (but leaves a 1.6 floor), plus one tip slot for the bulkhead
+    .init(type: .ongoing,  width: 47.4, depth: 27.4, area: hub + 3 * arm - slot,
+          extraVolume: -47.4 * 4.2 * (30 - 1.6)),
+    // Back plate: 1.6 thick and 22.2 (3 hub widths) wide, against the back of the hub
+    .init(type: .end,      width: 29.0, depth: 22.2, area: hub + arm - slot + 1.6 * 22.2),
+]
+
+@Test(arguments: cases)
+private func `connector has expected size and volume`(expected: Expected) async throws {
+    let (bounds, volume, pieces) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        let geometry = Connector(type: expected.type, dimensions: dimensions)
+        return (
+            await evaluator.bounds(of: geometry),
+            await evaluator.measurements(of: geometry).volume,
+            await evaluator.components(of: geometry).count
+        )
+    }
+    let size = try #require(bounds).size
+    #expect(abs(size.x - expected.width) < 0.01)
+    #expect(abs(size.y - expected.depth) < 0.01)
+    #expect(abs(size.z - 30) < 0.01)
+    #expect(abs(volume - (expected.area * 30 + expected.extraVolume)) < 1)
+    #expect(pieces == 1)
+}
+
+@Test func `all connector types are covered`() {
+    #expect(Set(cases.map(\.type)) == Set(ConnectorType.allCases))
+}
+
+/// Each rounded corner removes (1 - π/4) r² from a convex corner and adds the same to a concave one.
+/// A corner connector (an L) has 5 convex corners (the outer corner of the hub, and two on each arm tip)
+/// and 1 concave corner.
+@Test func `rounding corners changes the volume as calculated`() async throws {
+    let outer = 1.0, inner = 2.0
+    var rounded = dimensions
+    rounded.outerCornerRadius = outer
+    rounded.innerCornerRadius = inner
+
+    func volume(_ dimensions: ConnectorDimensions) async throws -> Double {
+        try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+            await evaluator.measurements(of: Connector(type: .corner, dimensions: dimensions)).volume
+        }
+    }
+    let corner = 1 - Double.pi / 4
+    let expectedChange = corner * (-5 * outer * outer + 1 * inner * inner) * 30
+    let change = try await volume(rounded) - volume(dimensions)
+    #expect(abs(change - expectedChange) < 1)
+}
+
+@Test func `outer radius is limited to the wall thickness`() async throws {
+    func volume(outerRadius: Double) async throws -> Double {
+        var modified = dimensions
+        modified.outerCornerRadius = outerRadius
+        let d = modified
+        return try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+            await evaluator.measurements(of: Connector(type: .centre, dimensions: d)).volume
+        }
+    }
+    // The wall is 1.6, so asking for 5 gives the same part as asking for 1.6
+    let limited = try await volume(outerRadius: 5)
+    let atWall = try await volume(outerRadius: 1.6)
+    #expect(abs(limited - atWall) < 0.01)
+    #expect(limited < (try await volume(outerRadius: 0)))
+}
+
+@Test func `rounded connectors stay in one piece`() async throws {
+    var modified = dimensions
+    modified.outerCornerRadius = 1.5
+    modified.innerCornerRadius = 3
+    let rounded = modified
+    for type in ConnectorType.allCases {
+        let pieces = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+            await evaluator.components(of: Connector(type: type, dimensions: rounded)).count
+        }
+        #expect(pieces == 1, "\(type) should be one solid")
+    }
+}
+
+/// A ray fired from outside into each slot, along its centre line at mid height, must travel the full
+/// slot and first hit the hub wall. A thin skin across the slot mouth would stop it at the arm tip.
+@Test(arguments: ConnectorType.allCases)
+private func `slot mouths are open`(type: ConnectorType) async throws {
+    var modified = dimensions
+    modified.outerCornerRadius = 1
+    modified.innerCornerRadius = 2
+    let rounded = modified
+    let hubFace = 7.4 / 2          // where the slot ends, measured from the centre
+    let start = 30.0               // outside the arm tip (23.7)
+
+    let results = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        var firstHits: [Double?] = []
+        for angle in type.tipSlotAngles {
+            let (c, s) = (cos(angle), sin(angle))
+            let hits = await evaluator.surfaces(
+                of: Connector(type: type, dimensions: rounded),
+                from: Vector3D(start * c, start * s, 15),
+                in: Direction3D(x: -c, y: -s)
+            )
+            firstHits.append(hits.first?.distance)
+        }
+        return firstHits
+    }
+    for distance in results {
+        #expect(abs((distance ?? -1) - (start - hubFace)) < 0.05, "slot of \(type) is blocked at \(String(describing: distance))")
+    }
+}
+
+/// The through slot of an ongoing connector must open at both ends: a ray along it meets nothing.
+@Test(arguments: [ConnectorType.ongoing, .centreThrough])
+private func `through slot is open at both ends`(type: ConnectorType) async throws {
+    var modified = dimensions
+    modified.outerCornerRadius = 1
+    modified.innerCornerRadius = 2
+    let rounded = modified
+    let crossings = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        await evaluator.surfaces(
+            of: Connector(type: type, dimensions: rounded),
+            from: Vector3D(30, 0, 15),
+            in: .negativeX
+        ).count
+    }
+    #expect(crossings == 0)
+}
+
+// MARK: - Closed top
+
+private let tipSlotRoofVolume: Double = 84 * 1.6   // one tip slot: 20 x 4.2 mm, roof 1.6 mm thick
+private let roofCases: [(ConnectorType, Double)] = [
+    (.straight, 2 * tipSlotRoofVolume),
+    (.edge, 3 * tipSlotRoofVolume),
+    (.centre, 4 * tipSlotRoofVolume),
+    // The through slot is 28.4 tall either way, so only the two tip slots change
+    (.centreThrough, 2 * tipSlotRoofVolume),
+    // The through slot is 28.4 tall either way (floor open, roof closed), so only the bulkhead slot changes
+    (.ongoing, tipSlotRoofVolume),
+]
+
+@Test(arguments: roofCases)
+private func `closed top adds a roof over each slot`(type: ConnectorType, expectedChange: Double) async throws {
+    var modified = dimensions
+    modified.closedTop = true
+    let closed = modified
+    func volume(_ dimensions: ConnectorDimensions) async throws -> Double {
+        try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+            await evaluator.measurements(of: Connector(type: type, dimensions: dimensions)).volume
+        }
+    }
+    let before = try await volume(dimensions)
+    let after = try await volume(closed)
+    let difference: Double = abs(after - before - expectedChange)
+    #expect(difference < 1)
+}
+
+/// From above, a ray over a slot hits the roof (top at 30, underside at 28.4) and then nothing more.
+/// Slots stay open at the arm tip and at the bottom, so a ray along or up into a slot finds no roof.
+@Test(arguments: ConnectorType.allCases)
+private func `closed top is closed above and open at the tip and the bottom`(type: ConnectorType) async throws {
+    var modified = dimensions
+    modified.outerCornerRadius = 1
+    modified.innerCornerRadius = 2
+    modified.closedTop = true
+    let closed = modified
+    let hubFace = 7.4 / 2
+    let start = 30.0
+    let slotMiddle = hubFace + 10      // 13.7 along the slot
+
+    let (fromAbove, along, fromBelow) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        let geometry = Connector(type: type, dimensions: closed)
+        var above: [[SurfaceCrossing]] = [], along: [Double?] = [], below: [[SurfaceCrossing]] = []
+        for angle in type.tipSlotAngles {
+            let (c, s) = (cos(angle), sin(angle))
+            above.append(await evaluator.surfaces(of: geometry, from: Vector3D(slotMiddle * c, slotMiddle * s, 40), in: .negativeZ))
+            below.append(await evaluator.surfaces(of: geometry, from: Vector3D(slotMiddle * c, slotMiddle * s, -10), in: .positiveZ))
+            along.append(await evaluator.surfaces(of: geometry, from: Vector3D(start * c, start * s, 15), in: Direction3D(x: -c, y: -s)).first?.distance)
+        }
+        return (above, along, below)
+    }
+    for crossings in fromAbove {
+        #expect(crossings.count == 2)
+        #expect(abs((crossings.first?.position.z ?? 0) - 30) < 0.01)
+        #expect(abs((crossings.last?.position.z ?? 0) - 28.4) < 0.01)
+    }
+    for distance in along { #expect(abs((distance ?? -1) - (start - hubFace)) < 0.05) }
+    // From below the ray enters the slot, and meets the roof underside at 28.4 before leaving at 30
+    for crossings in fromBelow {
+        #expect(crossings.count == 2)
+        #expect(abs((crossings.first?.position.z ?? 0) - 28.4) < 0.01)
+    }
+}
+
+@Test func `closed top ongoing connector has an open through slot and stays in one piece`() async throws {
+    var modified = dimensions
+    modified.outerCornerRadius = 1
+    modified.innerCornerRadius = 2
+    modified.closedTop = true
+    let closed = modified
+    let (hits, pieces) = try await ModelFileGenerator.evaluate(environment: { $0.tolerance = 0.2 }) { evaluator in
+        let geometry = Connector(type: .ongoing, dimensions: closed)
+        return (
+            await evaluator.surfaces(of: geometry, from: Vector3D(30, 0, 15), in: .negativeX).count,
+            await evaluator.components(of: geometry).count
+        )
+    }
+    #expect(hits == 0)
+    #expect(pieces == 1)
+}
+
+
+// MARK: - Fit test
+
+/// Plank 4, wall 1.6, arm 20, five slots 4.0 to 4.4 wide (21 mm in all), block height 12.
+///   length  = 6 left margin + 21 + 5 walls of 1.6 = 35
+///   depth   = arm + back wall                     = 21.6
+///   volume  = 35 x 21.6 x 12                      = 9072
+///           - slots 21 x 20 x (12 - 1.6 floor)    = 4368
+///           - the cut corner, a 4 x 4 triangle over the full height = 8 x 12 = 96
+private let fitTestVolume: Double = 9072 - 4368 - 96
+
+private func fitTest() -> FitTest { FitTest(plankThickness: 4, armLength: 20, wallThickness: 1.6) }
+
+@Test func `fit test has the calculated size and volume and is one solid`() async throws {
+    let (bounds, volume, pieces) = try await ModelFileGenerator.evaluate(environment: { _ in }) { evaluator in
+        (await evaluator.bounds(of: fitTest()), await evaluator.measurements(of: fitTest()).volume, await evaluator.components(of: fitTest()).count)
+    }
+    let size = try #require(bounds).size
+    #expect(abs(size.x - 35) < 0.01)
+    #expect(abs(size.y - 21.6) < 0.01)
+    #expect(abs(size.z - 12) < 0.01)
+    #expect(abs(volume - fitTestVolume) < 1)
+    #expect(pieces == 1)
+}
+
+/// A ray across the block at mid height crosses each slot: its width must be the plank plus the clearance.
+@Test func `fit test slots grow by a tenth of a millimetre`() async throws {
+    let crossings = try await ModelFileGenerator.evaluate(environment: { _ in }) { evaluator in
+        await evaluator.surfaces(of: fitTest(), from: Vector3D(-5, 10, 8), in: .positiveX)
+    }
+    // in at the left end, then out and in for each slot, then out at the right end
+    #expect(crossings.count == 12)
+    let widths: [Double] = stride(from: 1, to: crossings.count - 1, by: 2).map { crossings[$0 + 1].position.x - crossings[$0].position.x }
+    let expected: [Double] = [4.0, 4.1, 4.2, 4.3, 4.4]
+    #expect(widths.count == 5)
+    for (width, wanted) in zip(widths, expected) { #expect(abs(width - wanted) < 0.01) }
+    // the narrowest slot is next to the wide left margin: it starts at x = 6
+    #expect(abs(crossings[1].position.x - 6) < 0.01)
+}
+
+/// The first slot runs from x 6 to 10 and is 20 deep. It is open at the front, so a ray along it only stops at the
+/// slot's end, and open at the top, so a ray from above only stops at the floor.
+@Test func `fit test slots are open at the front and the top`() async throws {
+    let (front, floor) = try await ModelFileGenerator.evaluate(environment: { _ in }) { evaluator in
+        (
+            await evaluator.surfaces(of: fitTest(), from: Vector3D(8, -5, 8), in: .positiveY).first?.position.y,
+            await evaluator.surfaces(of: fitTest(), from: Vector3D(8, 10, 30), in: .negativeZ).first?.position.z
+        )
+    }
+    #expect(abs((front ?? -1) - 20) < 0.01)
+    #expect(abs((floor ?? -1) - 1.6) < 0.01)
+}
