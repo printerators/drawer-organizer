@@ -307,3 +307,26 @@ test('an unknown compartment direction is reported', () => {
   const result = suggestLayout({ W: 400, D: 300, T: 4, orientation: 'diagonal', items: [{ name: 'Tray', length: 100, width: 100 }] });
   assert.deepEqual(result, { ok: false, message: 'Unknown compartment direction.' });
 });
+
+test('with a step, every divider sits on a whole step and every item still gets its extra room', () => {
+  const tools = Array.from({ length: 12 }, (_, i) => ({ name: `Tool ${i}`, length: 60 + (i * 37) % 140, width: 25 + (i * 19) % 45 }));
+  const cutlery = [{ name: 'Fork', length: 200, width: 35 }, { name: 'Spoon', length: 200, width: 45 }, { name: 'Knife', length: 230, width: 30 }, { name: 'Ladle', length: 320, width: 90 }];
+  const sixteenth = 25.4 / 16;
+  for (const step of [1, sixteenth]) for (const mode of ['fill', 'snug']) for (const orientation of ['any', 'depth', 'width']) {
+    for (const base of [
+      { W: 520, D: 400, T: 4, room: 4, items: tools },
+      { W: 420, D: 300, T: 4, room: 4, items: cutlery },
+      { W: 523.7, D: 371.3, T: 6.35, room: 0, frame: true, frameInset: 4.875, items: tools },
+    ]) {
+      const input = { ...base, mode, orientation, step };
+      const result = suggestLayout(input);
+      checkLayout(result, input);
+      for (const d of result.dividers) near((d.pos / step) % 1 > 0.5 ? (d.pos / step) % 1 - 1 : (d.pos / step) % 1, 0, 1e-6, `divider at ${d.pos} is not on a ${step} mm step:`);
+    }
+  }
+});
+
+test('a step that is not a length is reported', () => {
+  const result = suggestLayout({ W: 400, D: 300, T: 4, step: -1, items: [{ name: 'Tray', length: 100, width: 100 }] });
+  assert.deepEqual(result, { ok: false, message: 'The rounding step must be zero or more.' });
+});

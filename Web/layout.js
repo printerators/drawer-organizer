@@ -29,13 +29,16 @@ const MIN_COMPARTMENT = 30; // smallest inside size worth making an open compart
  * @param {'any'|'depth'|'width'} [options.orientation] which way the compartments should run, by their long side:
  *        front to back (depth) or left to right (width). A preference: when they can't all run that way, as few as
  *        possible run the other way and the message says how many.
+ * @param {number} [options.step] put the dividers on whole multiples of this, in mm, such as 1 mm or 1/16 in. Each
+ *        compartment gets one step of room more, so rounding a divider never takes an item below its extra room.
+ *        0, the default, leaves them where they fall, to a tenth of a millimetre.
  * @returns {{ok:false, message:string} | {ok:true, dividers:object[], cells:object[], stats:object, message:string}}
  */
 export function suggestLayout(options) {
-  const { W, D, T, frame = false, frameInset = 0, items, rotate = true, room = 4, mode = 'fill', orientation = 'any' } = options;
+  const { W, D, T, frame = false, frameInset = 0, items, rotate = true, room = 4, mode = 'fill', orientation = 'any', step = 0 } = options;
   const format = options.format ?? { length: v => `${v} mm`, area: v => `${Math.round(v / 100)} cm²` };
 
-  const invalid = validate({ W, D, T, items, room, mode, orientation });
+  const invalid = validate({ W, D, T, items, room, mode, orientation, step });
   if (invalid) return { ok: false, message: invalid };
 
   const units = [];
@@ -49,7 +52,7 @@ export function suggestLayout(options) {
   const wallRelief = frame ? frameInset + T / 2 : 0; // a frame plank takes its inset plus half its thickness
   const availableX = W + T - 2 * wallRelief;       // centre-line room: cells are measured in pitches of size + T
   const availableY = D + T - 2 * wallRelief;
-  const extra = room + T;
+  const extra = room + T + step;
 
   // An item that fits nowhere, in any allowed turn, can't be helped by a better search
   for (const u of units) {
@@ -90,7 +93,7 @@ export function suggestLayout(options) {
         + `(${need > have ? 'more than the drawer holds' : 'the shapes do not pack'}). Try fewer items, less extra room, or rotating items.`,
     };
   }
-  return build(best, { W, D, T, wallRelief, lo: frame ? frameInset : 0, mode, units, extra, room, orientation });
+  return build(best, { W, D, T, wallRelief, lo: frame ? frameInset : 0, mode, units, extra, room, orientation, step });
 }
 
 // How many item compartments have their long side the other way. Square ones count as either way, open ones not at all.
@@ -108,12 +111,13 @@ function countAgainst(rows, swap, orientation) {
   return against;
 }
 
-function validate({ W, D, T, items, room, mode, orientation }) {
+function validate({ W, D, T, items, room, mode, orientation, step }) {
   const positive = v => Number.isFinite(+v) && +v > 0;
   if (![W, D, T].every(positive)) return 'Drawer size and plank thickness must be positive numbers.';
   if (!Number.isFinite(+room) || +room < 0) return 'Extra room must be zero or more.';
   if (mode !== 'fill' && mode !== 'snug') return 'Unknown layout mode.';
   if (!['any', 'depth', 'width'].includes(orientation)) return 'Unknown compartment direction.';
+  if (!Number.isFinite(+step) || +step < 0) return 'The rounding step must be zero or more.';
   if (!Array.isArray(items) || items.length === 0) return 'Add at least one item first.';
   for (const item of items) {
     if (!positive(item.length) || !positive(item.width)) return `"${item.name || 'Item'}" needs a length and a width above zero.`;
@@ -213,8 +217,10 @@ function isBetter(a, b) {
 
 const round = v => Math.round(v * 10) / 10;
 
-function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room, orientation }) {
+function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room, orientation, step }) {
   const { rows, swap, turned, availableU, availableV, against } = best;
+  // Where a divider goes: on a whole step when there is one. Each compartment has a step to spare for it.
+  const place = v => step ? +(Math.round(v / step) * step).toFixed(4) : round(v);
 
   // Positions of the centre lines. The first compartment starts wallRelief inside the wall, and each
   // divider sits half a plank before the end of the pitch it closes.
@@ -222,7 +228,7 @@ function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room, orient
   const centres = pitches => {
     const cuts = [];
     let sum = wallRelief;
-    for (const p of pitches.slice(0, -1)) { sum += p; cuts.push(round(sum - T / 2)); }
+    for (const p of pitches.slice(0, -1)) { sum += p; cuts.push(place(sum - T / 2)); }
     return cuts;
   };
   const vCuts = centres(rows.map(r => r.pitch));
@@ -272,7 +278,7 @@ function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room, orient
         return;
       }
       // The item gets its own size and the space below it becomes an open compartment
-      const cut = round(rowStart + cell.split.item - T / 2);
+      const cut = place(rowStart + cell.split.item - T / 2);
       const cellMid = round((uBounds[j] + uBounds[j + 1]) / 2);
       dividers.push(swap
         ? { o: 'v', pos: cut, anchor: cellMid, expect: [uBounds[j], uBounds[j + 1]] }

@@ -48,14 +48,19 @@ export function formatLength(mm, unit) {
   return unit === 'in' ? trim(mm / INCH, 2) : trim(mm, 1);
 }
 
+// For a size worked out on the plan, such as a compartment: whole millimetres, or inches to the nearest 1/16
+export function formatSize(mm, unit) {
+  return unit === 'in' ? fraction(Math.round(mm / INCH * 16), 16) : String(Math.round(mm));
+}
+
 // For a length to saw: inches go to the nearest 1/16, which is as fine as a saw cuts
 export function formatCut(mm, unit) {
   return unit === 'in' ? fraction(Math.round(mm / INCH * 16), 16) : trim(mm, 1);
 }
 
-// A position on the plan: whole millimetres, or hundredths of an inch
+// A position on the plan: whole millimetres, or inches to the nearest 1/16
 export function formatCoord(mm, unit) {
-  return unit === 'in' ? (mm / INCH).toFixed(2) : mm.toFixed(0);
+  return unit === 'in' ? fraction(Math.round(mm / INCH * 16), 16) : mm.toFixed(0);
 }
 
 // For spreadsheets: always decimals

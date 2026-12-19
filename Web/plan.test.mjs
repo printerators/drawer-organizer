@@ -42,22 +42,30 @@ test('cut lengths follow the connector geometry (worked out by hand)', () => {
   // A plank ends 3.7 mm short of an ongoing connector's middle. An end connector has its 1.6 mm back plate on
   // the wall, so its middle is 1.6 + 3.7 in, and the plank ends a further 3.7: 9.0 from the wall.
   //   vertical divider, wall to wall:   300 - 9 - 9           = 282
-  //   horizontal, wall to the vertical: 210 - 9 - 3.7         = 197.3
-  assert.equal(lengths(plan(STARTER)), '197.3,197.3,282');
-  assert.deepEqual(cutList(plan(STARTER)), [[282, 1], [197.3, 2]]);
+  //   horizontal, wall to the vertical: 210 - 9 - 3.7         = 197.3, sawn at 197: lengths are rounded down to whole mm
+  assert.equal(lengths(plan(STARTER)), '197,197,282');
+  assert.deepEqual(cutList(plan(STARTER)), [[282, 1], [197, 2]]);
+});
+
+test('in inches, cut lengths are rounded down to a sixteenth (worked out by hand)', () => {
+  // 197.3 mm is 7.768 in: 124.29 sixteenths, so 124/16 = 7 3/4 in = 196.85 mm. 282 mm is 11.102 in: 177.6 sixteenths,
+  // so 177/16 = 11 1/16 in = 280.9875 mm. Rounding to the nearest would give 178/16, 0.6 mm longer than the space.
+  const m = plan(STARTER, { CUT: 25.4 / 16 });
+  assert.equal(lengths(m), '196.85,196.85,280.9875');
+  for (const s of m.segs) near((s.len / 25.4 * 16) % 1, 0, 1e-6);
 });
 
 test('two planks end to end meet at a straight connector, each losing half a hub there', () => {
   const m = plan([['v', 100, 75, 0, 150], ['v', 100, 225, 150, 300]]);
   assert.equal(nodeAt(m, 100, 150).type, 'straight');
-  assert.equal(lengths(m), '137.3,137.3');                       // 150 - 9 - 3.7
+  assert.equal(lengths(m), '137,137');                           // 150 - 9 - 3.7 = 137.3
 });
 
 test('frame planks run 3.7 mm in and meet in corner connectors', () => {
   const m = plan([], { FRAME: true });
   assert.equal(types(m), 'corner,corner,corner,corner');
   for (const n of m.nodes) assert.ok([3.7, 416.3].includes(n.x) && [3.7, 296.3].includes(n.y));
-  assert.equal(lengths(m), '285.2,285.2,405.2,405.2');           // 420 - 2 x 7.4 and 300 - 2 x 7.4
+  assert.equal(lengths(m), '285,285,405,405');                   // 420 - 2 x 7.4 = 405.2 and 300 - 2 x 7.4 = 285.2
 });
 
 test('a divider inside a frame stops at the frame planks', () => {
@@ -65,7 +73,7 @@ test('a divider inside a frame stops at the frame planks', () => {
   const divider = m.planks.find(p => p.id);
   assert.deepEqual([divider.a, divider.b], [3.7, 296.3]);
   assert.equal(m.nodes.filter(n => n.type === 'ongoing').length, 2);
-  assert.equal(m.segs.find(s => s.pos === 210).len, 285.2);      // 292.6 - 3.7 - 3.7
+  assert.equal(m.segs.find(s => s.pos === 210).len, 285);        // 292.6 - 3.7 - 3.7 = 285.2
 });
 
 test('a free divider stops exactly where it was drawn, and two of them make a corner', () => {
@@ -94,7 +102,7 @@ test('a crossing, or planks on both sides, cut the long plank into a real centre
   assert.equal(nodeAt(both, 200, 150).type, 'centre');
   assert.equal(both.segs.length, 4);
   // two halves of the vertical: 150 - 9 - 3.7 = 137.3; left horizontal: 200 - 9 - 3.7 = 187.3; right: 220 - 12.7 = 207.3
-  assert.equal(lengths(both), '137.3,137.3,187.3,207.3');
+  assert.equal(lengths(both), '137,137,187,207');
 });
 
 test('three pieces meeting can be joined into one long plank, only when asked', () => {
@@ -180,14 +188,14 @@ test('a crossing can keep either plank whole, and the other is cut into two that
   assert.deepEqual(keepV.tees.get('200.0,150.0'), { kind: 'crossing', keep: 'v' });
   //   vertical, wall to wall:           300 - 9 - 9      = 282
   //   each half of the horizontal one:  100 - 9 - 3.7    = 87.3
-  assert.equal(lengths(keepV), '87.3,87.3,282');
+  assert.equal(lengths(keepV), '87,87,282');
 
   // Keep the horizontal plank whole instead: 200 long between its two ends (100..300), the vertical one in two halves
   const keepH = plan(CROSSING, {}, { '200.0,150.0': 'h' });
   assert.equal(nodeAt(keepH, 200, 150).type, 'centreThrough');
   assert.equal(keepH.segs.length, 3);
   //   horizontal whole: 200 - 9 - 9 = 182;  vertical halves: 150 - 9 - 3.7 = 137.3
-  assert.equal(lengths(keepH), '137.3,137.3,182');
+  assert.equal(lengths(keepH), '137,137,182');
   assert.deepEqual(nodeAt(keepH, 200, 150).through.map(s => s.o), ['h']);
 });
 
@@ -199,7 +207,7 @@ test('planks ending on both sides of a long one can keep it whole', () => {
   assert.equal(whole.segs.length, 3);
   assert.deepEqual(whole.tees.get('200.0,150.0'), { kind: 'twoSided', cut: false });
   //   vertical whole: 282;  left: 200 - 9 - 3.7 = 187.3;  right: 220 - 9 - 3.7 = 207.3
-  assert.equal(lengths(whole), '187.3,207.3,282');
+  assert.equal(lengths(whole), '187,207,282');
 });
 
 test('the checkbox does not decide these junctions, and a choice that does not fit is ignored', () => {

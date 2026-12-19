@@ -5,14 +5,16 @@
 // Coordinates are millimetres from the drawer's top left corner, x to the right and y down. A divider is
 // {id, o: 'h' | 'v', pos, anchor}, and a free divider also has its ends {a, b}. Planks have `pos` for the
 // line they run along and a..b for the stretch they cover. `p` holds the settings:
-// W, D (drawer), T (plank thickness), CL (clearance), CW (connector wall), FRAME, SPLIT, and the derived
-// HUB (width of a connector's centre block) and INSET (how far in the frame planks run).
+// W, D (drawer), T (plank thickness), CL (clearance), CW (connector wall), FRAME, SPLIT, CUT (the step cut lengths
+// come in: 1 mm unless set, or 1/16 in for inches), and the derived HUB (width of a connector's centre block) and
+// INSET (how far in the frame planks run).
 
 export const EPS = 0.01;
 
 // The settings, with the two values that follow from them added
 export function withDerived(raw) {
   const p = {...raw};
+  p.CUT ??= 1;
   p.HUB = p.T + p.CL + 2 * p.CW;
   // Connectors always sit inside the drawer with their outer face against the wall, so with a frame the
   // frame planks run along the middle of a connector at the wall: half a hub in.
@@ -165,7 +167,9 @@ export function computePlan({p, user, junctions}) {
   const byKey = new Map(nodes.map(n => [key(n), n]));
   for (const s of segs) {
     const length = s.b - s.a - setback(byKey.get(key(pt(s, s.a))), p) - setback(byKey.get(key(pt(s, s.b))), p);
-    s.len = Math.max(0, Math.round(length * 10) / 10);   // the length to saw
+    // The length to saw, rounded down to a whole step: a plank a little short still seats in its slots, one a
+    // little long would not fit between connectors that are against the walls
+    s.len = Math.max(0, +(Math.floor(length / p.CUT + 1e-6) * p.CUT).toFixed(4));
   }
   return {p, planks, segs, nodes, tees};
 }

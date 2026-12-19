@@ -334,7 +334,7 @@ import { ModelBuilder } from "./builder.js?v=__CADOVA_VERSION__";
 import { suggestLayout } from "./layout.js?v=__CADOVA_VERSION__";
 import { glyph, POSES } from "./glyph.js?v=__CADOVA_VERSION__";
 import { playgroundUrl } from "./playground.js?v=__CADOVA_VERSION__";
-import { parseLength, formatField, formatLength, formatCut, formatCoord, formatDecimal, formatArea, unitName } from "./units.js?v=__CADOVA_VERSION__";
+import { INCH, parseLength, formatField, formatLength, formatSize, formatCut, formatCoord, formatDecimal, formatArea, unitName } from "./units.js?v=__CADOVA_VERSION__";
 import {
   EPS, withDerived, extent, key, computePlan, compartments, cellAt, segmentsAt, cutList,
   linksFor, moveAllowed, applyMove,
@@ -350,6 +350,9 @@ const show = (id, mm) => { $(id).dataset.mm = mm; $(id).value = formatField(mm, 
 const L = mm => formatLength(mm, units);                                // a length for a label, without its unit
 const U = () => unitName(units);
 const Lu = mm => `${L(mm)} ${U()}`;
+const S = mm => formatSize(mm, units);                                  // a size worked out on the plan: whole mm or 1/16 in
+// Cut lengths and suggested dividers come in whole millimetres, or sixteenths of an inch
+const cutStep = () => units === 'in' ? INCH / 16 : 1;
 for (const box of document.querySelectorAll('input[data-len]')) box.dataset.mm = parseLength(box.value, 'mm');
 // A length box is read as it is typed, in the selected unit. This runs before the boxes' own handlers.
 document.addEventListener('input', e => {
@@ -409,7 +412,7 @@ function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); res
 const P = () => withDerived({
   W:mmOf('W'), D:mmOf('D'), T:mmOf('T'), PH:mmOf('PH'),
   ARM:mmOf('ARM'), CL:mmOf('CL'), CW:mmOf('CW'), SNAP:Math.max(1,mmOf('SNAP')),
-  FRAME:$('FRAME').checked, SPLIT:$('SPLIT').checked,
+  FRAME:$('FRAME').checked, SPLIT:$('SPLIT').checked, CUT:cutStep(),
 });
 
 // Junctions where a plank may or may not be cut, chosen per junction ("cut" or "through"). Where nothing is
@@ -478,7 +481,7 @@ function drawPlan() {
   if (cell) {
     h += `<rect x="${cell.ox0}" y="${cell.oy0}" width="${cell.ox1 - cell.ox0}" height="${cell.oy1 - cell.oy0}" fill="${COLORS.accent}" fill-opacity=".08" pointer-events="none"/>`;
     // Compartments too small for a label of their own show the size next to the cursor instead
-    if (!compartmentText(cell)) h += `<text x="${hover.x + 8}" y="${hover.y - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${L(cell.w)} × ${L(cell.h)}</text>`;
+    if (!compartmentText(cell)) h += `<text x="${hover.x + 8}" y="${hover.y - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${S(cell.w)} × ${S(cell.h)}</text>`;
   }
   // hover ghost
   if (hover && (tool === 'v' || tool === 'h')) {
@@ -493,7 +496,7 @@ function drawPlan() {
     const [x1, y1, x2, y2] = draft.o === 'h' ? [draft.a, draft.pos, draft.b, draft.pos] : [draft.pos, draft.a, draft.pos, draft.b];
     h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COLORS.accent}" stroke-width="3" stroke-dasharray="6 4" pointer-events="none"/>`
       + `<circle cx="${freeDraw.x0}" cy="${freeDraw.y0}" r="4" fill="${COLORS.accent}" pointer-events="none"/>`
-      + `<text x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2 - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${Lu(draft.b - draft.a)}</text>`;
+      + `<text x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2 - 8}" font-size="12" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke" pointer-events="none">${S(draft.b - draft.a)} ${U()}</text>`;
   }
   // Sizes of the compartments, with item names from the last suggestion
   h += compartmentLabels(m);
@@ -522,7 +525,7 @@ function compartmentText(cell) {
   const entry = labels && labels.cells.find(c => (c.x0 + c.x1) / 2 > cell.ox0 && (c.x0 + c.x1) / 2 < cell.ox1
     && (c.y0 + c.y1) / 2 > cell.oy0 && (c.y0 + c.y1) / 2 < cell.oy1);
   const name = entry ? (entry.empty ? 'open' : entry.name) : null;
-  const size = `${L(cell.w)} × ${L(cell.h)}`;
+  const size = `${S(cell.w)} × ${S(cell.h)}`;
   const chars = Math.max(size.length, name ? name.length : 0);
   const fit = Math.min(cell.w / (chars * 0.6), cell.h / (name ? 3.2 : 1.8), 11);
   return fit < 4.5 ? null : {name, size, fit, open: entry?.empty};
@@ -673,7 +676,7 @@ document.addEventListener('mousemove', ev => {
     const end = freePoint(ev, P());
     freeDraw.x1 = end.x; freeDraw.y1 = end.y;
     const seg = freeSegment(freeDraw);
-    $('coord').textContent = seg ? `${seg.o === 'h' ? 'x' : 'y'} ${formatCoord(seg.a, units)} to ${formatCoord(seg.b, units)} · ${Lu(seg.b - seg.a)}` : '';
+    $('coord').textContent = seg ? `${seg.o === 'h' ? 'x' : 'y'} ${formatCoord(seg.a, units)} to ${formatCoord(seg.b, units)} · ${S(seg.b - seg.a)} ${U()}` : '';
     drawPlan();
     return;
   }
@@ -716,7 +719,7 @@ svg.addEventListener('mousemove', ev => {
   const q = toMM(ev); hover = {x:q.x, y:q.y};
   svg.style.cursor = tool === 'f' ? 'crosshair' : tool === 's' && view && (hitPlank(q) && !hitNode(q)) ? 'grab' : '';
   const cell = view && cellAt(view, hover);
-  $('coord').textContent = `x ${formatCoord(q.x, units)} · y ${formatCoord(q.y, units)} ${U()}` + (cell ? ` · compartment ${L(cell.w)} × ${L(cell.h)} ${U()} inside` : '');
+  $('coord').textContent = `x ${formatCoord(q.x, units)} · y ${formatCoord(q.y, units)} ${U()}` + (cell ? ` · compartment ${S(cell.w)} × ${S(cell.h)} ${U()} inside` : '');
   // Only redraw when the divider preview or the compartment under the cursor changed
   const g = JSON.stringify([tool === 'v' || tool === 'h' ? ghost(P()) : null, cell && [cell.ox0, cell.oy0]]);
   if (g !== lastGhost) { lastGhost = g; drawPlan(); }
@@ -1203,7 +1206,7 @@ for (const id of ['optRotate', 'optRoom', 'modeFill', 'modeSnug', 'optOrient']) 
 
 $('suggestRun').onclick = () => {
   const p = P(), message = $('suggestMsg');
-  const result = suggestLayout({W: p.W, D: p.D, T: p.T, frame: p.FRAME, frameInset: p.INSET, items, ...itemOptions, format: {length: v => Lu(v), area: v => formatArea(v, units)}});
+  const result = suggestLayout({W: p.W, D: p.D, T: p.T, frame: p.FRAME, frameInset: p.INSET, items, ...itemOptions, step: cutStep(), format: {length: v => Lu(v), area: v => formatArea(v, units)}});
   message.className = result.ok ? '' : 'bad';
   message.textContent = result.message;
   if (!result.ok) return;

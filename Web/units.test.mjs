@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLength, formatField, formatLength, formatCut, formatCoord, formatDecimal, formatArea, unitName } from './units.js';
+import { parseLength, formatField, formatLength, formatSize, formatCut, formatCoord, formatDecimal, formatArea, unitName } from './units.js';
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `expected ${b}, got ${a}`);
 
@@ -63,6 +63,14 @@ test('labels on the plan', () => {
   assert.equal(formatLength(25.4, 'in'), '1');
 });
 
+test('sizes worked out on the plan are whole millimetres or sixteenths of an inch', () => {
+  assert.equal(formatSize(202.3, 'mm'), '202');
+  assert.equal(formatSize(244.6, 'mm'), '245');
+  assert.equal(formatSize(208, 'in'), '8 3/16');        // 8.189 in: 131.02 sixteenths
+  assert.equal(formatSize(25.4 * 2.5, 'in'), '2 1/2');
+  assert.equal(formatSize(1, 'in'), '1/16');            // 0.039 in: 0.63 sixteenths
+});
+
 test('a length to saw goes to the nearest sixteenth of an inch', () => {
   assert.equal(formatCut(282, 'mm'), '282');
   assert.equal(formatCut(197.3, 'mm'), '197.3');
@@ -73,7 +81,8 @@ test('a length to saw goes to the nearest sixteenth of an inch', () => {
 
 test('positions, spreadsheets, areas and unit names', () => {
   assert.equal(formatCoord(101.4, 'mm'), '101');
-  assert.equal(formatCoord(254, 'in'), '10.00');
+  assert.equal(formatCoord(254, 'in'), '10');
+  assert.equal(formatCoord(210, 'in'), '8 1/4');        // 8.268 in: 132.28 sixteenths
   assert.equal(formatDecimal(197.3, 'in'), '7.768');
   assert.equal(formatDecimal(197.3, 'mm'), '197.3');
   assert.equal(formatArea(120000, 'mm'), '1200 cm²');

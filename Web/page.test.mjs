@@ -214,7 +214,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       click(svg2, { clientX: node.x, clientY: node.y });
       ok(lit() === 2, "selecting a connector highlights the 2 planks that meet there: " + lit());
       ok(dimmed() === mm.planks.length, "other planks are dimmed (" + dimmed() + " of " + mm.planks.length + ")");
-      ok(/cut length: 282, 197.3 mm/.test(info()), "info card lists their cut lengths: " + info().slice(-60));
+      ok(/cut length: 282, 197 mm/.test(info()), "info card lists their cut lengths: " + info().slice(-60));
 
       // an end connector touches only one plank
       const end = mm.nodes.find(n => n.type === "end" && n.y === 0);
@@ -222,11 +222,11 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       ok(lit() === 1 && /cut length: 282 mm/.test(info()), "an end connector highlights its single plank: " + lit());
 
       // clicking a row of the cut list highlights every plank of that length
-      const row170 = d.querySelector('#planks tr[data-len="197.3"]');
+      const row170 = d.querySelector('#planks tr[data-len="197"]');
       click(row170);
-      ok(lit() === 2 && d.querySelector("#planks tr.on")?.dataset.len === "197.3", "cut list row highlights both 197.3 planks: " + lit());
+      ok(lit() === 2 && d.querySelector("#planks tr.on")?.dataset.len === "197", "cut list row highlights both 197 planks: " + lit());
       ok(!svg2.innerHTML.includes('stroke-width="2.5"') && d.getElementById("pvInfo").innerHTML === "", "row click clears the connector selection");
-      click(d.querySelector('#planks tr[data-len="197.3"]'));
+      click(d.querySelector('#planks tr[data-len="197"]'));
       ok(lit() === 0 && !d.querySelector("#planks tr.on"), "clicking the same row again clears it");
 
       // switching between the two kinds of highlight, and Escape
@@ -276,7 +276,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       // run it: the dividers the page ends up with must be exactly what the algorithm intended
       click(byId("suggestRun"));
       ok(byId("itemsOverlay").hidden, "dialog closes after a suggestion");
-      const expected = suggestLayout({ W: 420, D: 300, T: 4, frame: false, rotate: true, room: 4, mode: "fill",
+      const expected = suggestLayout({ W: 420, D: 300, T: 4, frame: false, rotate: true, room: 4, mode: "fill", step: 1,
         items: [{ name: "Fork", length: 200, width: 35 }, { name: "Spoon", length: 200, width: 45 }, { name: "Knife", length: 230, width: 30 }, { name: "Whisk", length: 280, width: 60 }] });
       ok(expected.ok && expected.dividers.length === 3, "algorithm gives 3 dividers for 4 items: " + expected.message);
       const actual = planks();
@@ -312,7 +312,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
         click(byId("suggest"));
         byId("optOrient").value = orientation; byId("optOrient").dispatchEvent(new w.Event("input", { bubbles: true }));
         click(byId("suggestRun"));
-        const want = suggestLayout({ W: 420, D: 300, T: 4, frame: false, rotate: true, room: 4, mode: "snug", orientation, items: listed });
+        const want = suggestLayout({ W: 420, D: 300, T: 4, frame: false, rotate: true, room: 4, mode: "snug", orientation, step: 1, items: listed });
         const got = planks();
         layouts[orientation] = got.map(p => p.o + p.pos).join();
         ok(want.ok && want.stats.againstOrientation === 0, `every compartment runs ${orientation}: ${want.message}`);
@@ -371,7 +371,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       ok(/208 × 218/.test(coord()), "bottom right compartment is 208 x 218: " + coord());
       byId("FRAME").checked = true; byId("FRAME").dispatchEvent(new w.Event("input", { bubbles: true }));
       mouse(svg2, "mousemove", 101, 51);
-      ok(/202\.3 × 142\.3/.test(coord()), "with a frame the compartment starts 3.7 + 2 mm in from the wall, so 202.3 x 142.3: " + coord());
+      ok(/202 × 142 /.test(coord()), "with a frame the compartment starts 3.7 + 2 mm in from the wall, so 202.3 x 142.3, shown as 202 x 142: " + coord());
       byId("FRAME").checked = false; byId("FRAME").dispatchEvent(new w.Event("input", { bubbles: true }));
       mouse(svg2, "mouseleave", 0, 0);
       ok(!/compartment/.test(svg2.innerHTML) && !svg2.innerHTML.includes("fill-opacity=\".08\""), "no compartment highlight without the cursor");
@@ -730,24 +730,24 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       // --- cut lengths follow the connector geometry (hub 7.4, wall 1.6) ---
       let c = await mk({ dividers: [["v", 210, 150], ["h", 150, 100], ["h", 80, 320]] });
       const lens = () => c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join();
-      ok(lens() === "197.3,197.3,282", "starter layout cut lengths: " + lens() + " (210 - 9 - 3.7, and 300 - 9 - 9)");
+      ok(lens() === "197,197,282", "starter layout cut lengths, rounded down to whole mm: " + lens() + " (210 - 9 - 3.7 = 197.3, and 300 - 9 - 9)");
 
       // an end connector's back plate sits on the wall, so it costs more than a connector in the middle
       c = await mk({ dividers: [["v", 100, 150]] });
       ok(lens() === "282", "a divider between two walls: 300 - 2 x (7.4 + 1.6) = 282: " + lens());
       // two planks end to end around a straight connector: each loses half a hub at the join
       c = await mk({ dividers: [["v", 100, 75, 0, 150], ["v", 100, 225, 150, 300]] });
-      ok(lens() === "137.3,137.3", "each half: 150 - 9 - 3.7 = 137.3: " + lens());
+      ok(lens() === "137,137", "each half: 150 - 9 - 3.7 = 137.3, sawn at 137: " + lens());
 
       // with a frame the connectors sit in from the wall
       c = await mk({ dividers: [], checks: { FRAME: true } });
       const nodes = c.page.api.compute().nodes;
       ok(nodes.length === 4 && nodes.every(n => n.type === "corner" && [3.7, 416.3].includes(n.x) && [3.7, 296.3].includes(n.y)), "frame corners sit 3.7 mm in from both walls: " + nodes.map(n => `${n.x},${n.y}`));
-      ok(lens() === "285.2,285.2,405.2,405.2", "frame planks: 420 - 2 x 7.4 = 405.2 and 300 - 14.8 = 285.2: " + lens());
+      ok(lens() === "285,285,405,405", "frame planks: 420 - 2 x 7.4 = 405.2 and 300 - 14.8 = 285.2, sawn at 405 and 285: " + lens());
       c = await mk({ dividers: [["v", 210, 150]], checks: { FRAME: true } });
       const t = c.page.api.compute();
       ok(t.nodes.filter(n => n.type === "ongoing").length === 2 && t.planks.find(p => p.id).a === 3.7 && t.planks.find(p => p.id).b === 296.3, "a divider stops at the frame planks, 3.7 mm in");
-      ok(c.page.api.compute().segs.filter(s => s.pos === 210)[0].len === 285.2, "and is 296.3 - 3.7 - 2 x 3.7 = 285.2 long");
+      ok(c.page.api.compute().segs.filter(s => s.pos === 210)[0].len === 285, "and is 296.3 - 3.7 - 2 x 3.7 = 285.2 long, sawn at 285");
 
       // --- typing a position is not wiped when the mouse moves over the plan ---
       c = await mk({ dividers: [["v", 210, 150], ["h", 150, 100]] });
@@ -788,7 +788,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       gen.w.HTMLAnchorElement.prototype.click = () => {};
       await gen.w.document.getElementById("gen").onclick();
       const bytes = captured ? Buffer.from(await captured.arrayBuffer()).toString("latin1") : "";
-      ok(bytes.includes("Planks to cut") && /1 x 282 x 65 x 4/.test(bytes) && /1 x 197\.3 x 65 x 4/.test(bytes) && /x ongoing\.stl|x end\.stl/.test(bytes),
+      ok(bytes.includes("Planks to cut") && /1 x 282 x 65 x 4/.test(bytes) && /1 x 197 x 65 x 4/.test(bytes) && /x ongoing\.stl|x end\.stl/.test(bytes),
          "the ZIP's parts-list.txt lists planks and connectors");
     }
 
@@ -858,17 +858,22 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       ok(val(c, "SNAP") === "1/4", "the grid becomes a quarter inch: " + val(c, "SNAP"));
       ok([...c.d.querySelectorAll(".left .unit")].every(u => u.textContent === "in"), "every unit label says in");
       ok(c.svg.innerHTML.includes("16.54 in") && c.svg.innerHTML.includes("11.81 in"), "the dimension lines are in inches");
-      ok(/11 1\/8/.test(row(c).textContent) && row(c).dataset.len === "282", "a 282 mm plank is listed as 11 1/8: " + row(c).textContent);
+      // 282 mm is 11.102 in, rounded down to 11 1/16 in = 280.9875 mm, so it never comes out longer than the space
+      ok(/^11 1\/16 in/.test(row(c).textContent) && row(c).dataset.len === "280.9875", "a 282 mm plank is sawn at 11 1/16: " + row(c).textContent);
       ok(/in/.test(c.d.querySelector("#planks th").textContent), "the cut list header names the unit");
-      ok(/\d+\.\d\d × \d+\.\d\d/.test(c.d.getElementById("svg").innerHTML.match(/>(\d+\.?\d* × \d+\.?\d*)</)?.[1] ?? "") || /×/.test(c.svg.innerHTML), "compartment sizes are in inches");
+      // whole inches and sixteenths, such as 5 13/16 for 148 mm, never decimals
+      const sizes = [...c.svg.innerHTML.matchAll(/>([^<>]* × [^<>]*)</g)].map(m => m[1]);
+      ok(sizes.length > 0 && sizes.every(t => /^\d+( \d+\/\d+)? × \d+( \d+\/\d+)?$/.test(t)) && sizes.some(t => t.includes("/")),
+         "compartment sizes are in sixteenths of an inch: " + sizes.join(" | "));
 
       // --- typing fractions: a 16 1/2 x 12 inch drawer and 1/4 inch plywood ---
       type(c, "W", "16 1/2"); type(c, "D", "12"); type(c, "T", "1/4");
       const p = c.page.api.compute().p;
       ok(near(p.W, 419.1) && near(p.D, 304.8) && near(p.T, 6.35), `typed fractions are read in inches: ${p.W} x ${p.D}, plank ${p.T} mm`);
       ok(val(c, "W") === "16 1/2" && val(c, "D") === "12" && val(c, "T") === "1/4", "and shown back tidily: " + [val(c, "W"), val(c, "D"), val(c, "T")]);
-      // hub 6.35 + 0.2 + 3.2 = 9.75; end connectors: 9.75 + 1.6 = 11.35 each side; 304.8 - 22.7 = 282.1 mm = 11.106 in = 11 1/8
-      ok(c.page.api.compute().segs[0].len === 282.1 && /11 1\/8/.test(row(c).textContent), "the divider is 304.8 - 2 x (9.75 + 1.6) = 282.1 mm, which is 11 1/8: " + row(c).textContent);
+      // hub 6.35 + 0.2 + 3.2 = 9.75; end connectors: 9.75 + 1.6 = 11.35 each side; 304.8 - 22.7 = 282.1 mm = 11.106 in,
+      // rounded down to 11 1/16 in = 280.9875 mm
+      ok(c.page.api.compute().segs[0].len === 280.9875 && /^11 1\/16 in/.test(row(c).textContent), "the divider is 304.8 - 2 x (9.75 + 1.6) = 282.1 mm, sawn at 11 1/16: " + row(c).textContent);
       type(c, "PH", "2 1/2");
       ok(near(c.page.api.compute().p.PH, 63.5), "a 2 1/2 inch plank is 63.5 mm");
 
@@ -996,10 +1001,10 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       ok(at(c, 200, 150).type === "centreThrough" && c.page.api.compute().segs.length === 3, "keeping the vertical plank whole gives the new connector, with three planks to cut");
       ok(active(c) === "v", "the choice shows as selected");
       ok(c.d.querySelector("#conns tr.on")?.dataset.type === "centreThrough" && /Centre through/.test(c.d.querySelector('#conns tr[data-type="centreThrough"]').textContent), "the connector list shows it, and highlights it");
-      ok(c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "87.3,87.3,282", "the cut list is 282 and two of 87.3 (hand-worked)");
+      ok(c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "87,87,282", "the cut list is 282 and two of 87.3, sawn at 87 (hand-worked)");
 
       press(c, choices(c).find(b => b.dataset.value === "h"));
-      ok(at(c, 200, 150).type === "centreThrough" && c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "137.3,137.3,182", "keeping the horizontal one whole instead: 182 and two of 137.3");
+      ok(at(c, 200, 150).type === "centreThrough" && c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "137,137,182", "keeping the horizontal one whole instead: 182 and two of 137.3, sawn at 137");
       press(c, choices(c).find(b => b.dataset.value === "cut"));
       ok(at(c, 200, 150).type === "centre" && c.page.api.compute().segs.length === 4, "cutting both goes back to four planks and a centre connector");
       c.d.dispatchEvent(new c.w.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
@@ -1024,7 +1029,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       press(c, toggle());
       ok(at(c, 200, 150).type === "centreThrough" && c.page.api.compute().segs.length === 3, "and it becomes the new connector");
       ok(/Cut the long plank in two \(four planks\)/.test(toggle()?.textContent), "with a way back: " + toggle()?.textContent);
-      ok(c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "187.3,207.3,282", "cut list 282, 187.3 and 207.3");
+      ok(c.page.api.compute().segs.map(s => s.len).sort((a, b) => a - b).join() === "187,207,282", "cut list 282, 187.3 and 207.3, sawn at 187 and 207");
       press(c, toggle());
       ok(at(c, 200, 150).type === "centre", "and back to four planks");
 
