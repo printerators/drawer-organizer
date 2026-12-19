@@ -318,6 +318,24 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       byId("clear").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
       ok(!svg2.innerHTML.includes(">Fork<"), "editing the layout drops the labels");
 
+      // the preferred direction of the compartments reaches the algorithm, and the page gets its dividers
+      const listed = [{ name: "Fork", length: 200, width: 35 }, { name: "Spoon", length: 200, width: 45 }, { name: "Knife", length: 230, width: 30 }, { name: "Whisk", length: 280, width: 60 }];
+      ok(byId("optOrient").value === "any", "compartments run either way by default");
+      const layouts = {};
+      for (const orientation of ["depth", "width"]) {
+        click(byId("suggest"));
+        byId("optOrient").value = orientation; byId("optOrient").dispatchEvent(new w.Event("input", { bubbles: true }));
+        click(byId("suggestRun"));
+        const want = suggestLayout({ W: 420, D: 300, T: 4, frame: false, rotate: true, room: 4, mode: "snug", orientation, items: listed });
+        const got = planks();
+        layouts[orientation] = got.map(p => p.o + p.pos).join();
+        ok(want.ok && want.stats.againstOrientation === 0, `every compartment runs ${orientation}: ${want.message}`);
+        ok(d.getElementById("toast").textContent === want.message, "toast shows the algorithm's message: " + d.getElementById("toast").textContent);
+        ok(got.length === want.dividers.length && want.dividers.every((e, i) => got[i].o === e.o && got[i].pos === e.pos),
+           `page has the ${orientation} layout: ${layouts[orientation]}`);
+      }
+      ok(layouts.depth !== layouts.width, "the two directions give different layouts");
+
       // items that cannot fit are reported and the layout is left alone
       const before = planks().length;
       click(byId("suggest"));
@@ -333,14 +351,16 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       // items and options persist
       await sleep(400);
       const saved = JSON.parse(w.localStorage.getItem("drawer-organizer-layout"));
-      ok(saved.items.length === 4 && saved.itemOptions.mode === "snug", "items and options are saved: " + saved.items.map(i => i.name).join(","));
+      ok(saved.items.length === 4 && saved.itemOptions.mode === "snug" && saved.itemOptions.orientation === "width", "items and options are saved: " + JSON.stringify(saved.itemOptions));
       const again = await freshPage(base, JSON.stringify(saved));
       again.w.document.getElementById("suggest").dispatchEvent(new again.w.MouseEvent("click", { bubbles: true }));
-      ok(again.w.document.querySelectorAll("#itemsTable tr[data-i]").length === 4 && again.w.document.getElementById("modeSnug").checked,
+      ok(again.w.document.querySelectorAll("#itemsTable tr[data-i]").length === 4 && again.w.document.getElementById("modeSnug").checked
+         && again.w.document.getElementById("optOrient").value === "width",
          "a reloaded page shows the saved items and options");
-      const hostile = await freshPage(base, JSON.stringify({ dividers: [], items: [{ name: "<img src=x onerror=alert(1)>", length: 10, width: 10 }, { name: 5, length: 1, width: 1 }, null], itemOptions: { mode: "bogus", room: -3 } }));
+      const hostile = await freshPage(base, JSON.stringify({ dividers: [], items: [{ name: "<img src=x onerror=alert(1)>", length: 10, width: 10 }, { name: 5, length: 1, width: 1 }, null], itemOptions: { mode: "bogus", room: -3, orientation: "diagonal" } }));
       hostile.w.document.getElementById("suggest").dispatchEvent(new hostile.w.MouseEvent("click", { bubbles: true }));
-      ok(!hostile.w.document.querySelector("#itemsTable img") && hostile.w.document.querySelectorAll("#itemsTable tr[data-i]").length === 1, "hostile saved data is sanitised and names are escaped");
+      ok(!hostile.w.document.querySelector("#itemsTable img") && hostile.w.document.querySelectorAll("#itemsTable tr[data-i]").length === 1
+         && hostile.w.document.getElementById("optOrient").value === "any", "hostile saved data is sanitised and names are escaped");
     }
 
     // ================= undo, drag, compartment sizes =================

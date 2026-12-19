@@ -26,13 +26,16 @@ const MIN_COMPARTMENT = 30; // smallest inside size worth making an open compart
  * @param {'fill'|'snug'} [options.mode]
  *        fill: one compartment per item, stretched to fill the drawer (fewest dividers).
  *        snug: compartments only as big as the item, leftover space becomes open compartments.
+ * @param {'any'|'depth'|'width'} [options.orientation] which way the compartments should run, by their long side:
+ *        front to back (depth) or left to right (width). A preference: when they can't all run that way, as few as
+ *        possible run the other way and the message says how many.
  * @returns {{ok:false, message:string} | {ok:true, dividers:object[], cells:object[], stats:object, message:string}}
  */
 export function suggestLayout(options) {
-  const { W, D, T, frame = false, frameInset = 0, items, rotate = true, room = 4, mode = 'fill' } = options;
+  const { W, D, T, frame = false, frameInset = 0, items, rotate = true, room = 4, mode = 'fill', orientation = 'any' } = options;
   const format = options.format ?? { length: v => `${v} mm`, area: v => `${Math.round(v / 100)} cm²` };
 
-  const invalid = validate({ W, D, T, items, room, mode });
+  const invalid = validate({ W, D, T, items, room, mode, orientation });
   if (invalid) return { ok: false, message: invalid };
 
   const units = [];
@@ -70,7 +73,10 @@ export function suggestLayout(options) {
         if (!packed) continue;
         const plan = planRows(packed, us, vs, availableU, availableV, mode, MIN_COMPARTMENT + T);
         const score = evaluate(plan, mode);
-        if (!best || isBetter(score, best.score)) best = { score, rows: plan.rows, swap, turned, availableU, availableV };
+        // Compartments running the other way count before anything else
+        const against = orientation === 'any' ? 0 : countAgainst(plan.rows, swap, orientation);
+        if (orientation !== 'any') score.unshift(against);
+        if (!best || isBetter(score, best.score)) best = { score, rows: plan.rows, swap, turned, availableU, availableV, against };
       }
     }
   }
@@ -84,14 +90,30 @@ export function suggestLayout(options) {
         + `(${need > have ? 'more than the drawer holds' : 'the shapes do not pack'}). Try fewer items, less extra room, or rotating items.`,
     };
   }
-  return build(best, { W, D, T, wallRelief, lo: frame ? frameInset : 0, mode, units, extra, room });
+  return build(best, { W, D, T, wallRelief, lo: frame ? frameInset : 0, mode, units, extra, room, orientation });
 }
 
-function validate({ W, D, T, items, room, mode }) {
+// How many item compartments have their long side the other way. Square ones count as either way, open ones not at all.
+// Pitches are compared rather than inside sizes: both lose one plank thickness.
+function countAgainst(rows, swap, orientation) {
+  let against = 0;
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      if (cell.unit === null) continue;
+      const u = cell.pitch, v = cell.split ? cell.split.item : row.pitch;
+      const [x, y] = swap ? [v, u] : [u, v];
+      if (orientation === 'depth' ? x > y + EPS : y > x + EPS) against++;
+    }
+  }
+  return against;
+}
+
+function validate({ W, D, T, items, room, mode, orientation }) {
   const positive = v => Number.isFinite(+v) && +v > 0;
   if (![W, D, T].every(positive)) return 'Drawer size and plank thickness must be positive numbers.';
   if (!Number.isFinite(+room) || +room < 0) return 'Extra room must be zero or more.';
   if (mode !== 'fill' && mode !== 'snug') return 'Unknown layout mode.';
+  if (!['any', 'depth', 'width'].includes(orientation)) return 'Unknown compartment direction.';
   if (!Array.isArray(items) || items.length === 0) return 'Add at least one item first.';
   for (const item of items) {
     if (!positive(item.length) || !positive(item.width)) return `"${item.name || 'Item'}" needs a length and a width above zero.`;
@@ -191,8 +213,8 @@ function isBetter(a, b) {
 
 const round = v => Math.round(v * 10) / 10;
 
-function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room }) {
-  const { rows, swap, turned, availableU, availableV } = best;
+function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room, orientation }) {
+  const { rows, swap, turned, availableU, availableV, against } = best;
 
   // Positions of the centre lines. The first compartment starts wallRelief inside the wall, and each
   // divider sits half a plank before the end of the pitch it closes.
@@ -266,11 +288,15 @@ function build(best, { W, D, T, wallRelief, lo, mode, units, extra, room }) {
   const stats = {
     dividers: dividers.length, cells: cells.length, emptyCells,
     rotated: units.filter((_, i) => turned[i]).length,
-    itemArea, drawerArea: W * D, rows: rows.length, rowsRunAlong: swap ? 'depth' : 'width',
+    itemArea, drawerArea: W * D, rows: rows.length, rowsRunAlong: swap ? 'depth' : 'width', againstOrientation: against,
   };
+  const direction = { depth: 'front to back', width: 'left to right' };
+  const other = { depth: 'width', width: 'depth' };
   const message = `${units.length} compartment${units.length === 1 ? '' : 's'}`
     + (emptyCells ? ` plus ${emptyCells} open compartment${emptyCells === 1 ? '' : 's'}` : '')
     + `, ${dividers.length} divider${dividers.length === 1 ? '' : 's'}`
-    + (stats.rotated ? `. ${stats.rotated} item${stats.rotated === 1 ? ' is' : 's are'} turned sideways` : '') + '.';
+    + (stats.rotated ? `. ${stats.rotated} item${stats.rotated === 1 ? ' is' : 's are'} turned sideways` : '') + '.'
+    + (against ? ` ${against} compartment${against === 1 ? ' runs' : 's run'} ${direction[other[orientation]]}: no layout with `
+      + `${against === 1 ? 'it' : 'them'} ${direction[orientation]} was found.` : '');
   return { ok: true, dividers, cells, stats, message, extra, room };
 }

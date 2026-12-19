@@ -302,6 +302,8 @@
         <label><input type="checkbox" id="optRotate" checked> Allow turning items sideways</label>
         <small>Length runs front to back, unless turned.</small>
         <div class="row"><label for="optRoom">Extra room per item</label><input type="text" inputmode="decimal" autocomplete="off" data-len id="optRoom" value="4"><span class="unit">mm</span></div>
+        <div class="row"><label for="optOrient">Compartments run</label><select id="optOrient"><option value="any">Either way</option><option value="depth">Front to back</option><option value="width">Left to right</option></select></div>
+        <small>By their long side, wherever the items fit that way.</small>
       </div>
     </div>
     <div id="suggestMsg"></div>
@@ -368,7 +370,7 @@ let tool = 'v', nextId = 1, selected = null, hover = null;
 let selNode = null, focusType = null, lastGhost = null; // selected connector (by position) and highlighted type
 let cutFocus = null; // cut length whose planks are highlighted
 let items = [];      // what goes in the drawer: {name, length, width, count}
-let itemOptions = {rotate: true, room: 4, mode: 'fill'};
+let itemOptions = {rotate: true, room: 4, mode: 'fill', orientation: 'any'};
 let labels = null; // the compartments the last suggestion made, until the layout is edited
 let user = []; // {id,o:'h'|'v',pos,anchor}
 
@@ -1165,6 +1167,7 @@ function renderItems() {
   show('optRoom', itemOptions.room);
   $('modeFill').checked = itemOptions.mode === 'fill';
   $('modeSnug').checked = itemOptions.mode === 'snug';
+  $('optOrient').value = itemOptions.orientation;
 }
 const openItems = () => { $('suggestMsg').textContent = ''; renderItems(); $('itemsOverlay').hidden = false; };
 const closeItems = () => { $('itemsOverlay').hidden = true; };
@@ -1189,9 +1192,10 @@ $('itemsTable').addEventListener('click', e => {
   if (!row || !e.target.hasAttribute('data-del')) return;
   items.splice(+row.dataset.i, 1); renderItems(); changed();
 });
-for (const id of ['optRotate', 'optRoom', 'modeFill', 'modeSnug']) {
+for (const id of ['optRotate', 'optRoom', 'modeFill', 'modeSnug', 'optOrient']) {
   $(id).addEventListener('input', () => {
-    itemOptions = {rotate: $('optRotate').checked, room: Math.max(0, mmOf('optRoom') || 0), mode: $('modeSnug').checked ? 'snug' : 'fill'};
+    itemOptions = {rotate: $('optRotate').checked, room: Math.max(0, mmOf('optRoom') || 0), mode: $('modeSnug').checked ? 'snug' : 'fill',
+                   orientation: $('optOrient').value};
     changed();
   });
 }
@@ -1277,6 +1281,7 @@ function setState(state) {
       rotate: o.rotate !== false,
       room: Number.isFinite(+o.room) && +o.room >= 0 ? +o.room : 4,
       mode: o.mode === 'snug' ? 'snug' : 'fill',
+      orientation: ['depth', 'width'].includes(o.orientation) ? o.orientation : 'any',
     };
   }
   return true;

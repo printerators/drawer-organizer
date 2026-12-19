@@ -232,3 +232,78 @@ test('messages can be written in other units', () => {
   // without a format it is millimetres and square centimetres, as before
   assert.match(suggestLayout({ W: 200, D: 150, T: 4, items: [{ name: 'Giant', length: 500, width: 400 }] }).message, /\(500 mm × 400 mm\) is too big/);
 });
+
+// The item compartments whose long side runs against the orientation, from their real sizes
+const countAgainst = (result, orientation) => result.cells.filter(c => !c.empty).filter(c => {
+  const w = c.x1 - c.x0, d = c.y1 - c.y0;
+  return orientation === 'depth' ? w > d + 0.2 : d > w + 0.2;
+}).length;
+
+// Checks the count and the message of a result agree with its compartments
+function checkOrientation(result, orientation) {
+  const against = countAgainst(result, orientation);
+  assert.equal(result.stats.againstOrientation, against, `compartments running against ${orientation}`);
+  if (against) assert.match(result.message, /compartments? runs? (front to back|left to right): no layout/);
+  else assert.doesNotMatch(result.message, /no layout/);
+  return against;
+}
+
+test('a preferred direction never leaves more compartments the other way than the default layout, and none when they fit', () => {
+  const boxes = Array.from({ length: 4 }, (_, i) => ({ name: `Box ${i}`, length: 100, width: 100 }));
+  const tools = Array.from({ length: 9 }, (_, i) => ({ name: `Tool ${i}`, length: 60 + (i * 37) % 140, width: 25 + (i * 19) % 45 }));
+  const cases = [
+    { W: 400, D: 300, T: 4, room: 0, items: boxes },
+    { W: 520, D: 400, T: 4, room: 4, items: tools, allFit: true },
+    { W: 520, D: 400, T: 4, room: 4, items: tools, frame: true, frameInset: 3, allFit: true },
+  ];
+  for (const { allFit, ...base } of cases) for (const mode of ['fill', 'snug']) {
+    // Either way is the default, and gives the same layout as before
+    const any = suggestLayout({ ...base, mode, orientation: 'any' });
+    assert.deepEqual(any.dividers, suggestLayout({ ...base, mode }).dividers);
+    assert.equal(any.stats.againstOrientation, 0);
+    for (const orientation of ['depth', 'width']) {
+      const input = { ...base, mode, orientation };
+      const result = suggestLayout(input);
+      checkLayout(result, input);
+      const against = checkOrientation(result, orientation), label = `${mode}, ${base.items.length} items, ${orientation}: ${result.message}`;
+      assert.ok(against <= countAgainst(any, orientation), label);
+      if (allFit) assert.equal(against, 0, label);
+    }
+  }
+});
+
+test('an item too long to run front to back runs across, and the message counts it (worked out by hand)', () => {
+  // The ladle needs 320 + 4 = 324 mm along its length, but the drawer is 300 deep, so its compartment has to run
+  // left to right. The knife, 238 mm with its room and plank, then has nowhere to run front to back either.
+  const input = { W: 420, D: 300, T: 4, room: 4, mode: 'fill', orientation: 'depth', items: [
+    { name: 'Fork', length: 200, width: 35 }, { name: 'Spoon', length: 200, width: 45 }, { name: 'Knife', length: 230, width: 30 }, { name: 'Ladle', length: 320, width: 90 }] };
+  const result = suggestLayout(input);
+  checkLayout(result, input);
+  assert.equal(checkOrientation(result, 'depth'), 2);
+  const across = result.cells.filter(c => !c.empty && c.x1 - c.x0 > c.y1 - c.y0).map(c => c.name).sort();
+  assert.deepEqual(across, ['Knife', 'Ladle']);
+  assert.match(result.message, / 2 compartments run left to right: no layout with them front to back was found\.$/);
+  // without a preference, three of the four run left to right
+  assert.equal(countAgainst(suggestLayout({ ...input, orientation: 'any' }), 'depth'), 3);
+});
+
+test('when nothing fits the preferred way, the message says how many compartments run the other way (worked out by hand)', () => {
+  // Each tray needs 150 + 4 = 154 across and 90 + 4 = 94 front to back, in 404 x 104 of centre-line room. Turning
+  // is not allowed and the drawer is only 100 deep, so both compartments are wider than deep whatever the layout.
+  const input = { W: 400, D: 100, T: 4, room: 0, rotate: false, mode: 'fill', items: [{ name: 'A', length: 90, width: 150 }, { name: 'B', length: 90, width: 150 }] };
+  const depth = suggestLayout({ ...input, orientation: 'depth' });
+  checkLayout(depth, input);
+  assert.equal(checkOrientation(depth, 'depth'), 2);
+  assert.deepEqual(depth.dividers.map(d => [d.o, d.pos]), [['v', 200]]);
+  assert.match(depth.message, / 2 compartments run left to right: no layout with them front to back was found\.$/);
+  const width = suggestLayout({ ...input, orientation: 'width' });
+  assert.equal(checkOrientation(width, 'width'), 0);
+  assert.deepEqual(width.dividers, depth.dividers);
+  const one = suggestLayout({ ...input, orientation: 'depth', items: input.items.slice(0, 1) });
+  assert.match(one.message, / 1 compartment runs left to right: no layout with it front to back was found\.$/);
+});
+
+test('an unknown compartment direction is reported', () => {
+  const result = suggestLayout({ W: 400, D: 300, T: 4, orientation: 'diagonal', items: [{ name: 'Tray', length: 100, width: 100 }] });
+  assert.deepEqual(result, { ok: false, message: 'Unknown compartment direction.' });
+});
