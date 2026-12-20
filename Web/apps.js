@@ -14,6 +14,12 @@ export const APPS = [
     description: 'A hook that clamps over a table edge',
     url: 'https://pavelmakhov.com/backpack-hook-generator/',
   },
+  {
+    id: 'pegboard-hook',
+    name: 'Pegboard Hook Generator',
+    description: 'Hooks, tool holders and shelves for Skådis and pegboard',
+    url: 'https://pavelmakhov.com/pegboard-hook-generator/',
+  },
 ];
 
 // Puts a "Generators" dropdown into `root`, listing every generator and marking `current` as the one you're in.
