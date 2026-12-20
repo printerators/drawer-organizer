@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Printable Drawer Organizer</title>
+<title>Drawer Organizer · Printerators</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"%3E%3Crect x="1.5" y="4" width="27" height="22" rx="5" fill="%23c9965b"/%3E%3Crect x="4" y="6.5" width="22" height="17" rx="2.5" fill="%23efe5d2"/%3E%3Cpath d="M12.5 6.5v17M12.5 15h13.5" stroke="%23b98242" stroke-width="2.4"/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -47,6 +48,7 @@
   details.apps a[aria-current] { background:var(--surface-2); }
   details.apps a small { display:block; color:var(--mute); font-size:12px; margin-top:1px; }
   details.apps a em { display:block; font-style:normal; font-size:11px; font-weight:600; color:var(--accent); margin-top:3px; }
+  details.apps a.home { margin-top:4px; border-top:1px solid var(--line); border-radius:0 0 8px 8px; padding-top:10px; font-weight:600; color:var(--accent); }
 
   /* ---- layout ---- */
   main { flex:1; min-height:0; display:grid; grid-template-columns:280px minmax(0,1fr) 330px; grid-template-rows:auto minmax(0,1fr); gap:8px 16px; padding:10px 24px 16px; }
@@ -213,7 +215,7 @@
 <div id="loading" role="status" aria-live="polite">
   <div class="box">
     <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
-    <h1>Printable Drawer Organizer</h1>
+    <h1>Drawer Organizer</h1>
     <p>Getting the connector generator ready. It runs in your browser, so nothing is uploaded.</p>
     <div class="bar busy"><div id="loadFill"></div></div>
     <p id="loadMsg">Loading…</p>
@@ -221,8 +223,8 @@
 </div>
 <header>
   <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
-  <h1>Printable Drawer Organizer</h1>
-  <span class="tag">Wooden dividers, 3D-printed connectors. Everything stays in your browser.</span>
+  <h1>Drawer Organizer</h1>
+  <span class="tag">Dividers from wooden planks, joined by 3D-printed connectors. Everything stays in your browser.</span>
   <span class="spacer"></span>
   <nav id="apps" aria-label="Other generators"></nav>
   <button id="share" title="Copy a link that contains this layout">Share</button>
@@ -307,8 +309,9 @@
   </aside>
 </main>
 <footer>
-  <span>The connector models are written in Swift with <a href="https://cadova.org" target="_blank" rel="noopener">Cadova</a>, a library for 3D-printable models, and are built in your browser.</span>
+  <span>Part of <a href="https://printerators.github.io/">Printerators</a>. Written in Swift with <a href="https://cadova.org" target="_blank" rel="noopener">Cadova</a> and built in your browser.</span>
   <a id="playground" href="https://playground.cadova.org/" target="_blank" rel="noopener" title="Open the Swift code of the connectors in the Cadova Playground, where you can change it">Open the model in Cadova Playground ↗</a>
+  <a href="https://github.com/printerators/drawer-organizer" target="_blank" rel="noopener">Source code</a>
   <a href="licenses.html">Open-source licenses</a>
 </footer>
 <div id="itemsOverlay" class="overlay" hidden>

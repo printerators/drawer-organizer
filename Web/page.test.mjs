@@ -831,7 +831,8 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
       ok(code.includes("struct Connector:") && code.includes("struct FitTest") && code.includes("await Project"), "which holds all the models");
       ok(link.target === "_blank" && link.rel.includes("noopener"), "it opens in a new tab");
       const footer = doc.querySelector("footer").textContent;
-      ok(/written in Swift with Cadova/.test(footer) && doc.querySelector('footer a[href="https://cadova.org"]'), "the footer says the models are made with Cadova, and links to it");
+      ok(/Written in Swift with Cadova/.test(footer) && doc.querySelector('footer a[href="https://cadova.org"]'), "the footer says the models are made with Cadova, and links to it");
+      ok(doc.querySelector('footer a[href="https://printerators.github.io/"]') && doc.querySelector('footer a[href="https://github.com/printerators/drawer-organizer"]'), "and links to Printerators and to the source code");
       ok(!!doc.querySelector('footer a[href="licenses.html"]'), "the licences stay linked");
     }
 

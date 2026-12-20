@@ -1,4 +1,4 @@
-# Drawer organizer
+# Drawer Organizer
 
 Plan a drawer organizer made of wooden planks and 3D-printed connectors. Enter the drawer size, place the
 dividers, and download the connectors as STL files together with a list of the planks to cut. Everything runs

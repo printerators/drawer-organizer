@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { APPS, mountAppMenu } from './apps.js';
+import { APPS, HOME, mountAppMenu } from './apps.js';
 
 const page = () => new JSDOM('<header><div id="slot"></div></header><main><button id="away">x</button></main>').window;
 
@@ -17,15 +17,19 @@ test('every generator has an id, a name, a description and a live https address'
 
 test('the menu lists every generator and marks the current one', () => {
   const w = page(), d = w.document;
-  const menu = mountAppMenu(d.getElementById('slot'), 'backpack-hook');
-  const links = [...menu.querySelectorAll('a')];
+  const menu = mountAppMenu(d.getElementById('slot'), 'desk-hooks');
+  const links = [...menu.querySelectorAll('a:not(.home)')];
   assert.deepEqual(links.map(a => a.href), APPS.map(a => a.url));
   assert.deepEqual(links.map(a => a.querySelector('b').textContent), APPS.map(a => a.name));
   const current = links.filter(a => a.getAttribute('aria-current') === 'page');
   assert.equal(current.length, 1);
-  assert.equal(current[0].href, APPS.find(a => a.id === 'backpack-hook').url);
+  assert.equal(current[0].href, APPS.find(a => a.id === 'desk-hooks').url);
   assert.match(current[0].textContent, /You are here/);
   assert.equal(menu.querySelector('summary').textContent, 'Generators');
+  const home = menu.querySelectorAll('a.home');
+  assert.equal(home.length, 1, 'one link to the home page');
+  assert.equal(home[0].href, HOME);
+  assert.equal(menu.querySelector('li:last-child a'), home[0], 'last in the list');
 });
 
 test('an unknown current generator marks none, and names are text, not markup', () => {
