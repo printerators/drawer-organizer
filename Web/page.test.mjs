@@ -79,8 +79,8 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
 
     // --- the header links the other generators, and marks this one ---
     const appLinks = [...doc.querySelectorAll('#apps details.apps a')];
-    ok(appLinks.length >= 2 && appLinks.some(a => a.href === 'https://pavelmakhov.com/backpack-hook-generator/'), "the Generators menu links the other apps: " + appLinks.map(a => a.href));
-    ok(doc.querySelector('#apps a[aria-current="page"]')?.href === 'https://pavelmakhov.com/printable-drawer-organizer/', "and marks the drawer organizer as the current one");
+    ok(appLinks.length >= 2 && appLinks.some(a => a.href === 'https://printerators.github.io/desk-hooks/'), "the Generators menu links the other apps: " + appLinks.map(a => a.href));
+    ok(doc.querySelector('#apps a[aria-current="page"]')?.href === 'https://printerators.github.io/drawer-organizer/', "and marks the drawer organizer as the current one");
 
     // --- the rotation logic, on the real layout ---
     const m = api.compute();

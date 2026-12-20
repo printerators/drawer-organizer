@@ -11,7 +11,7 @@ test('every generator has an id, a name, a description and a live https address'
   assert.equal(new Set(APPS.map(a => a.id)).size, APPS.length, 'ids are unique');
   for (const a of APPS) {
     assert.ok(a.id && a.name && a.description, JSON.stringify(a));
-    assert.match(a.url, /^https:\/\/pavelmakhov\.com\/[a-z0-9-]+\/$/, a.url);
+    assert.match(a.url, /^https:\/\/printerators\.github\.io\/[a-z0-9-]+\/$/, a.url);
   }
 });
 
@@ -30,7 +30,7 @@ test('the menu lists every generator and marks the current one', () => {
 
 test('an unknown current generator marks none, and names are text, not markup', () => {
   const w = page(), d = w.document;
-  const menu = mountAppMenu(d.getElementById('slot'), 'nope', [{ id: 'x', name: '<img src=x onerror=alert(1)>', description: 'd', url: 'https://pavelmakhov.com/x/' }]);
+  const menu = mountAppMenu(d.getElementById('slot'), 'nope', [{ id: 'x', name: '<img src=x onerror=alert(1)>', description: 'd', url: 'https://printerators.github.io/x/' }]);
   assert.equal(menu.querySelectorAll('[aria-current]').length, 0);
   assert.equal(menu.querySelector('img'), null);
   assert.equal(menu.querySelector('b').textContent, '<img src=x onerror=alert(1)>');

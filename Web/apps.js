@@ -1,4 +1,4 @@
-// The generators on pavelmakhov.com, and the menu in each one's header that links them. The same file is in every
+// The generators on printerators.github.io, and the menu in each one's header that links them. The same file is in every
 // generator's repo: to add a generator, add it to APPS here and copy this file into the other repos.
 
 export const APPS = [
@@ -6,19 +6,19 @@ export const APPS = [
     id: 'drawer-organizer',
     name: 'Printable Drawer Organizer',
     description: 'Wooden dividers held by 3D-printed connectors',
-    url: 'https://pavelmakhov.com/printable-drawer-organizer/',
+    url: 'https://printerators.github.io/drawer-organizer/',
   },
   {
     id: 'backpack-hook',
     name: 'Backpack Hook Generator',
     description: 'A hook that clamps over a table edge',
-    url: 'https://pavelmakhov.com/backpack-hook-generator/',
+    url: 'https://printerators.github.io/desk-hooks/',
   },
   {
     id: 'pegboard-hook',
     name: 'Pegboard Hook Generator',
     description: 'Hooks, tool holders and shelves for Skådis and pegboard',
-    url: 'https://pavelmakhov.com/pegboard-hook-generator/',
+    url: 'https://printerators.github.io/pegboard-hooks/',
   },
 ];
 
