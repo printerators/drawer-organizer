@@ -46,7 +46,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
     }
     const modules = {
       three: THREE, 'builder.js': { ModelBuilder },
-      'layout.js': await load('layout.js'), 'plan.js': await load('plan.js'), 'glyph.js': await load('glyph.js'), 'playground.js': await load('playground.js'), 'units.js': await load('units.js'),
+      'layout.js': await load('layout.js'), 'plan.js': await load('plan.js'), 'glyph.js': await load('glyph.js'), 'playground.js': await load('playground.js'), 'units.js': await load('units.js'), 'apps.js': await load('apps.js'),
     };
     // Turns `import { a, b } from "./x.js?v=1"` into `const { a, b } = __m["x.js"]`
     const script = pageScript.replace(/^import\s+([\s\S]*?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (all, what, from) => {
@@ -76,6 +76,11 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
     window.addEventListener('error', e => errors.push(e.message));
     const api = await startPage(window);
     const doc = window.document, $ = id => doc.getElementById(id);
+
+    // --- the header links the other generators, and marks this one ---
+    const appLinks = [...doc.querySelectorAll('#apps details.apps a')];
+    ok(appLinks.length >= 2 && appLinks.some(a => a.href === 'https://pavelmakhov.com/backpack-hook-generator/'), "the Generators menu links the other apps: " + appLinks.map(a => a.href));
+    ok(doc.querySelector('#apps a[aria-current="page"]')?.href === 'https://pavelmakhov.com/printable-drawer-organizer/', "and marks the drawer organizer as the current one");
 
     // --- the rotation logic, on the real layout ---
     const m = api.compute();

@@ -32,6 +32,22 @@
   footer #playground { font-weight:600; color:var(--accent); text-decoration:none; }
   footer #playground:hover { text-decoration:underline; }
 
+  /* ---- the menu that links the other generators (apps.js) ---- */
+  details.apps { position:relative; margin:0; border:0; padding:0; }
+  details.apps > summary { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:14px; font-weight:550; color:var(--text); background:var(--surface); border:1px solid var(--line-strong); border-radius:9px; padding:7px 12px; cursor:pointer; list-style:none; }
+  details.apps > summary::-webkit-details-marker { display:none; }
+  details.apps > summary::before { display:none; }
+  details.apps > summary::after { content:"▾"; font-size:11px; color:var(--mute); }
+  details.apps > summary:hover { background:var(--surface-2); border-color:#c4b79f; }
+  details.apps > summary:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(47,111,94,.25); }
+  details.apps[open] > summary { margin:0; }
+  details.apps ul { position:absolute; right:0; top:calc(100% + 6px); z-index:30; list-style:none; margin:0; padding:6px; width:300px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 32px rgba(70,50,20,.18); }
+  details.apps a { display:block; padding:8px 10px; border-radius:8px; color:var(--text); text-decoration:none; }
+  details.apps a:hover, details.apps a:focus-visible { background:var(--accent-soft); outline:none; }
+  details.apps a[aria-current] { background:var(--surface-2); }
+  details.apps a small { display:block; color:var(--mute); font-size:12px; margin-top:1px; }
+  details.apps a em { display:block; font-style:normal; font-size:11px; font-weight:600; color:var(--accent); margin-top:3px; }
+
   /* ---- layout ---- */
   main { flex:1; min-height:0; display:grid; grid-template-columns:280px minmax(0,1fr) 330px; grid-template-rows:auto minmax(0,1fr); gap:8px 16px; padding:10px 24px 16px; }
   /* The three steps, one heading over each column */
@@ -208,6 +224,7 @@
   <h1>Printable Drawer Organizer</h1>
   <span class="tag">Wooden dividers, 3D-printed connectors. Everything stays in your browser.</span>
   <span class="spacer"></span>
+  <nav id="apps" aria-label="Other generators"></nav>
   <button id="share" title="Copy a link that contains this layout">Share</button>
   <div class="seg" id="units" role="group" aria-label="Units"><button id="uMM" class="active" title="Millimetres">mm</button><button id="uIN" title="Inches. You can type fractions like 1/4 or 3 1/2.">inch</button></div>
 </header>
@@ -334,6 +351,7 @@ import { ModelBuilder } from "./builder.js?v=__CADOVA_VERSION__";
 import { suggestLayout } from "./layout.js?v=__CADOVA_VERSION__";
 import { glyph, POSES } from "./glyph.js?v=__CADOVA_VERSION__";
 import { playgroundUrl } from "./playground.js?v=__CADOVA_VERSION__";
+import { mountAppMenu } from "./apps.js?v=__CADOVA_VERSION__";
 import { INCH, parseLength, formatField, formatLength, formatSize, formatCut, formatCoord, formatDecimal, formatArea, unitName } from "./units.js?v=__CADOVA_VERSION__";
 import {
   EPS, withDerived, extent, key, computePlan, compartments, cellAt, segmentsAt, cutList,
@@ -341,6 +359,7 @@ import {
 } from "./plan.js?v=__CADOVA_VERSION__";
 
 const $ = id => document.getElementById(id);
+mountAppMenu($('apps'), 'drawer-organizer');
 
 // ---------- units ----------
 // Everything inside is in millimetres. `units` only decides what the boxes show and the labels say.
