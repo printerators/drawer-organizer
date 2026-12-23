@@ -81,6 +81,7 @@ test('the page, in a simulated browser', { skip: built ? false : 'build the site
     const appLinks = [...doc.querySelectorAll('#apps details.apps a')];
     ok(appLinks.length >= 2 && appLinks.some(a => a.href === 'https://printerators.github.io/desk-hooks/'), "the Generators menu links the other apps: " + appLinks.map(a => a.href));
     ok(doc.querySelector('#apps a[aria-current="page"]')?.href === 'https://printerators.github.io/drawer-organizer/', "and marks the drawer organizer as the current one");
+    ok(doc.querySelector('#apps a.home')?.href === 'https://printerators.github.io/' && doc.querySelector('#apps summary')?.textContent === 'Drawer Organizer', "the header reads Printerators / Drawer Organizer");
 
     // --- the rotation logic, on the real layout ---
     const m = api.compute();

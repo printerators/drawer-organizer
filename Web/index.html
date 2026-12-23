@@ -40,7 +40,12 @@
   footer #playground { font-weight:600; color:var(--accent); text-decoration:none; }
   footer #playground:hover { text-decoration:underline; }
 
-  /* ---- the menu that links the other generators (apps.js) ---- */
+  /* ---- the breadcrumb, Printerators / this app, whose name opens the menu of generators (apps.js) ---- */
+  #apps { display:flex; align-items:center; gap:4px; }
+  #apps a.home { font:600 15px/1 var(--serif); color:var(--mute); text-decoration:none; padding:8px 6px; border-radius:8px; }
+  #apps a.home:hover { color:var(--accent); background:var(--surface-2); }
+  #apps a.home:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(47,111,94,.25); }
+  #apps .sep { color:var(--line-strong); font-size:18px; padding:0 2px; }
   details.apps { position:relative; margin:0; border:0; padding:0; }
   details.apps > summary { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:14px; font-weight:550; color:var(--text); background:var(--surface); border:1px solid var(--line-strong); border-radius:9px; padding:7px 12px; cursor:pointer; list-style:none; }
   details.apps > summary::-webkit-details-marker { display:none; }
@@ -55,7 +60,6 @@
   details.apps a[aria-current] { background:var(--surface-2); }
   details.apps a small { display:block; color:var(--mute); font-size:12px; margin-top:1px; }
   details.apps a em { display:block; font-style:normal; font-size:11px; font-weight:600; color:var(--accent); margin-top:3px; }
-  details.apps a.home { margin-top:4px; border-top:1px solid var(--line); border-radius:0 0 8px 8px; padding-top:10px; font-weight:600; color:var(--accent); }
 
   /* ---- layout ---- */
   main { flex:1; min-height:0; display:grid; grid-template-columns:280px minmax(0,1fr) 330px; grid-template-rows:auto minmax(0,1fr); gap:8px 16px; padding:10px 24px 16px; }
@@ -233,7 +237,7 @@
   <h1>Drawer Organizer</h1>
   <span class="tag">Dividers from wooden planks, joined by 3D-printed connectors. Everything stays in your browser.</span>
   <span class="spacer"></span>
-  <nav id="apps" aria-label="Other generators"></nav>
+  <nav id="apps" aria-label="Printerators generators"></nav>
   <button id="share" title="Copy a link that contains this layout">Share</button>
   <div class="seg" id="units" role="group" aria-label="Units"><button id="uMM" class="active" title="Millimetres">mm</button><button id="uIN" title="Inches. You can type fractions like 1/4 or 3 1/2.">inch</button></div>
 </header>

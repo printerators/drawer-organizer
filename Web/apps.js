@@ -24,14 +24,16 @@ export const APPS = [
   },
 ];
 
-// Puts a "Generators" dropdown into `root`, listing every generator, marking `current` as the one you're in, and
-// ending with a link to the Printerators home page.
-// Built from text nodes only, so a name can't inject markup. Closes on a click elsewhere and on Escape.
+// Puts a breadcrumb into `root`: "Printerators / Current app", where Printerators links to the home page and the app's
+// name opens a dropdown listing every generator, with `current` marked as the one you're in. With no known `current`,
+// the dropdown is called "Generators". Built from text nodes only, so a name can't inject markup. The dropdown closes
+// on a click elsewhere and on Escape.
 export function mountAppMenu(root, current, apps = APPS) {
   const doc = root.ownerDocument;
   const el = (tag, props = {}) => Object.assign(doc.createElement(tag), props);
+  const here = apps.find(app => app.id === current);
   const menu = el('details', { className: 'apps' });
-  const summary = el('summary', { textContent: 'Generators', title: 'Other generators' });
+  const summary = el('summary', { textContent: here ? here.name : 'Generators', title: 'Other generators' });
   const list = el('ul');
   for (const app of apps) {
     const link = el('a', { href: app.url });
@@ -44,12 +46,9 @@ export function mountAppMenu(root, current, apps = APPS) {
     item.append(link);
     list.append(item);
   }
-  const home = el('a', { href: HOME, className: 'home', textContent: 'All generators →' });
-  const homeItem = el('li');
-  homeItem.append(home);
-  list.append(homeItem);
   menu.append(summary, list);
-  root.append(menu);
+  const home = el('a', { href: HOME, className: 'home', textContent: 'Printerators', title: 'All generators' });
+  root.append(home, el('span', { className: 'sep', textContent: '/', ariaHidden: 'true' }), menu);
   doc.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
   doc.addEventListener('keydown', e => {
     if (e.key === 'Escape' && menu.open) { menu.open = false; summary.focus(); }

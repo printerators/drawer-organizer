@@ -18,24 +18,26 @@ test('every generator has an id, a name, a description and a live https address'
 test('the menu lists every generator and marks the current one', () => {
   const w = page(), d = w.document;
   const menu = mountAppMenu(d.getElementById('slot'), 'desk-hooks');
-  const links = [...menu.querySelectorAll('a:not(.home)')];
+  const links = [...menu.querySelectorAll('a')];
   assert.deepEqual(links.map(a => a.href), APPS.map(a => a.url));
   assert.deepEqual(links.map(a => a.querySelector('b').textContent), APPS.map(a => a.name));
   const current = links.filter(a => a.getAttribute('aria-current') === 'page');
   assert.equal(current.length, 1);
   assert.equal(current[0].href, APPS.find(a => a.id === 'desk-hooks').url);
   assert.match(current[0].textContent, /You are here/);
-  assert.equal(menu.querySelector('summary').textContent, 'Generators');
-  const home = menu.querySelectorAll('a.home');
-  assert.equal(home.length, 1, 'one link to the home page');
-  assert.equal(home[0].href, HOME);
-  assert.equal(menu.querySelector('li:last-child a'), home[0], 'last in the list');
+  assert.equal(menu.querySelector('summary').textContent, 'Desk Hooks', 'the dropdown is called after the current app');
+  const slot = d.getElementById('slot');
+  assert.deepEqual([...slot.children].map(e => e.className), ['home', 'sep', 'apps'], 'Printerators / app');
+  assert.equal(slot.querySelector('a.home').href, HOME, 'Printerators links to the home page');
+  assert.equal(slot.querySelector('a.home').textContent, 'Printerators');
+  assert.equal(slot.querySelector('.sep').textContent, '/');
 });
 
 test('an unknown current generator marks none, and names are text, not markup', () => {
   const w = page(), d = w.document;
   const menu = mountAppMenu(d.getElementById('slot'), 'nope', [{ id: 'x', name: '<img src=x onerror=alert(1)>', description: 'd', url: 'https://printerators.github.io/x/' }]);
   assert.equal(menu.querySelectorAll('[aria-current]').length, 0);
+  assert.equal(menu.querySelector('summary').textContent, 'Generators', 'with no known app the dropdown says Generators');
   assert.equal(menu.querySelector('img'), null);
   assert.equal(menu.querySelector('b').textContent, '<img src=x onerror=alert(1)>');
 });
