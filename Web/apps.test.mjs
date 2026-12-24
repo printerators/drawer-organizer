@@ -31,6 +31,8 @@ test('the menu lists every generator and marks the current one', () => {
   assert.equal(slot.querySelector('a.home').href, HOME, 'Printerators links to the home page');
   assert.equal(slot.querySelector('a.home').textContent, 'Printerators');
   assert.equal(slot.querySelector('.sep').textContent, '/');
+  assert.ok(slot.querySelector('a.home svg.logo'), 'with the logo in the link');
+  assert.equal(menu.querySelector('summary h1')?.textContent, 'Desk Hooks', 'the app\'s name is the page\'s heading');
 });
 
 test('an unknown current generator marks none, and names are text, not markup', () => {

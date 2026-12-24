@@ -40,12 +40,17 @@
   footer #playground { font-weight:600; color:var(--accent); text-decoration:none; }
   footer #playground:hover { text-decoration:underline; }
 
-  /* ---- the breadcrumb, Printerators / this app, whose name opens the menu of generators (apps.js) ---- */
-  #apps { display:flex; align-items:center; gap:4px; }
-  #apps a.home { font:600 15px/1 var(--serif); color:var(--mute); text-decoration:none; padding:8px 6px; border-radius:8px; }
-  #apps a.home:hover { color:var(--accent); background:var(--surface-2); }
+  /* ---- the title, a breadcrumb: [logo] Printerators / this app, whose name opens the menu of generators (apps.js) ---- */
+  #apps { display:flex; align-items:center; gap:2px; flex:none; }
+  #apps a.home { display:inline-flex; align-items:center; gap:10px; font:600 21px/1 var(--serif); letter-spacing:-.01em; color:var(--mute); text-decoration:none; padding:4px 6px 4px 0; border-radius:8px; }
+  #apps a.home .logo { width:30px; height:30px; flex:none; }
+  #apps a.home:hover { color:var(--accent); }
   #apps a.home:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(47,111,94,.25); }
-  #apps .sep { color:var(--line-strong); font-size:18px; padding:0 2px; }
+  #apps .sep { color:var(--line-strong); font:400 22px/1 var(--serif); padding:0 4px; }
+  #apps details.apps > summary { gap:6px; background:none; border-color:transparent; padding:4px 8px; }
+  #apps details.apps > summary:hover { background:var(--surface-2); border-color:var(--line); }
+  #apps details.apps > summary h1 { font:600 21px/1 var(--serif); margin:0; letter-spacing:-.01em; color:var(--text); }
+  #apps details.apps ul { left:0; right:auto; }
   details.apps { position:relative; margin:0; border:0; padding:0; }
   details.apps > summary { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:14px; font-weight:550; color:var(--text); background:var(--surface); border:1px solid var(--line-strong); border-radius:9px; padding:7px 12px; cursor:pointer; list-style:none; }
   details.apps > summary::-webkit-details-marker { display:none; }
@@ -233,11 +238,9 @@
   </div>
 </div>
 <header>
-  <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="4" width="27" height="22" rx="5" fill="#c9965b"/><rect x="4" y="6.5" width="22" height="17" rx="2.5" fill="#efe5d2"/><path d="M12.5 6.5v17M12.5 15h13.5" stroke="#b98242" stroke-width="2.4"/></svg>
-  <h1>Drawer Organizer</h1>
+  <nav id="apps" aria-label="Printerators generators"></nav>
   <span class="tag">Dividers from wooden planks, joined by 3D-printed connectors. Everything stays in your browser.</span>
   <span class="spacer"></span>
-  <nav id="apps" aria-label="Printerators generators"></nav>
   <button id="share" title="Copy a link that contains this layout">Share</button>
   <div class="seg" id="units" role="group" aria-label="Units"><button id="uMM" class="active" title="Millimetres">mm</button><button id="uIN" title="Inches. You can type fractions like 1/4 or 3 1/2.">inch</button></div>
 </header>
