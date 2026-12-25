@@ -42,9 +42,9 @@
 
   /* ---- the title, a breadcrumb: [logo] Printerators / this app, whose name opens the menu of generators (apps.js) ---- */
   #apps { display:flex; align-items:center; gap:2px; flex:none; }
-  #apps a.home { display:inline-flex; align-items:center; gap:10px; font:600 21px/1 var(--serif); letter-spacing:-.01em; color:var(--mute); text-decoration:none; padding:4px 6px 4px 0; border-radius:8px; }
-  #apps a.home .logo { width:30px; height:30px; flex:none; }
-  #apps a.home:hover { color:var(--accent); }
+  #apps a.home { display:inline-flex; align-items:center; padding:4px 6px 4px 0; border-radius:8px; }
+  #apps a.home img { display:block; height:30px; width:auto; }
+  #apps a.home:hover img { opacity:.8; }
   #apps a.home:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(47,111,94,.25); }
   #apps .sep { color:var(--line-strong); font:400 22px/1 var(--serif); padding:0 4px; }
   #apps details.apps > summary { gap:6px; background:none; border-color:transparent; padding:4px 8px; }

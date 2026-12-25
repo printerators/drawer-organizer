@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { APPS, HOME, mountAppMenu } from './apps.js';
+import { APPS, HOME, WORDMARK, mountAppMenu } from './apps.js';
 
 const page = () => new JSDOM('<header><div id="slot"></div></header><main><button id="away">x</button></main>').window;
 
@@ -29,9 +29,11 @@ test('the menu lists every generator and marks the current one', () => {
   const slot = d.getElementById('slot');
   assert.deepEqual([...slot.children].map(e => e.className), ['home', 'sep', 'apps'], 'Printerators / app');
   assert.equal(slot.querySelector('a.home').href, HOME, 'Printerators links to the home page');
-  assert.equal(slot.querySelector('a.home').textContent, 'Printerators');
+  const logo = slot.querySelector('a.home img');
+  assert.equal(logo?.src, WORDMARK, 'shown as the Printerators logo');
+  assert.equal(WORDMARK, 'https://printerators.github.io/wordmark.png', 'kept on the home page');
+  assert.equal(logo.alt, 'Printerators', 'which reads as Printerators to screen readers');
   assert.equal(slot.querySelector('.sep').textContent, '/');
-  assert.ok(slot.querySelector('a.home svg.logo'), 'with the logo in the link');
   assert.equal(menu.querySelector('summary h1')?.textContent, 'Desk Hooks', 'the app\'s name is the page\'s heading');
 });
 
