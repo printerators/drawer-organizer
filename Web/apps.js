@@ -25,6 +25,12 @@ export const APPS = [
     description: 'Hooks, tool holders and shelves for Skådis and pegboard',
     url: 'https://printerators.github.io/pegboard-hooks/',
   },
+  {
+    id: 'tiny-hooks',
+    name: 'Tiny Hooks',
+    description: 'Small stick-on hooks for keys, cables and tools',
+    url: 'https://printerators.github.io/tiny-hooks/',
+  },
 ];
 
 // Puts the page's title into `root` as a breadcrumb: "[logo] Printerators / Current app", where the logo and Printerators
